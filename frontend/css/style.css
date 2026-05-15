@@ -398,13 +398,15 @@ tbody tr:last-child td { border-bottom: none; }
     border-radius: 20px;
     font-size: 11px;
     font-weight: 600;
+    white-space: nowrap;
 }
 
-.badge-success { background: #eafaf1; color: var(--success); }
-.badge-danger  { background: #fdf0ef; color: var(--danger); }
-.badge-warning { background: #fef9e7; color: var(--warning); }
-.badge-info    { background: #eaf4fb; color: var(--info); }
-.badge-gray    { background: #f0f0f0; color: var(--gray-dark); }
+.badge-success     { background: #eafaf1; color: var(--success); }
+.badge-danger      { background: #fdf0ef; color: var(--danger); }
+.badge-warning     { background: #fef9e7; color: var(--warning); }
+.badge-info        { background: #eaf4fb; color: var(--info); }
+.badge-gray        { background: #f0f0f0; color: var(--gray-dark); }
+.badge-out-of-stock { background: #fdf0ef; color: var(--danger); }
 
 /* ── Modal ── */
 .modal-overlay {

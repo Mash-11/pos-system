@@ -8,9 +8,149 @@
      <!--For apple device-->
      <meta name="apple-mobile-web-app-capable" content="yes">
      <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-     <meta name="theme-color" content="#ff0000">
-    <script src="https://js.paystack.co/v1/inline.js"></script>
+     <script src="https://js.paystack.co/v1/inline.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
     <style>
+        /* ── Cinematic Scanner Styles ── */
+        .cinematic-overlay.open {
+            backdrop-filter: blur(12px) brightness(0.4);
+            -webkit-backdrop-filter: blur(12px) brightness(0.4);
+            background: rgba(0, 0, 0, 0.7);
+        }
+        .cinematic-scanner {
+            background: rgba(15, 15, 15, 0.95) !important;
+            border: 1px solid rgba(255, 0, 0, 0.2) !important;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.8), 0 0 30px rgba(255,0,0,0.15), 0 0 0 1px rgba(255, 0, 0, 0.1) inset !important;
+            border-radius: 24px !important;
+            padding: 24px !important;
+            color: white;
+        }
+        .cinematic-header {
+            margin-bottom: 20px !important;
+            border-bottom: none !important;
+        }
+        .cinematic-scanner .modal-title {
+            color: #fff;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            font-size: 13px;
+        }
+        .cinematic-close {
+            color: rgba(255,255,255,0.5) !important;
+            background: rgba(255,255,255,0.1) !important;
+            border-radius: 50% !important;
+            width: 32px !important;
+            height: 32px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            transition: all 0.3s ease !important;
+            font-size: 20px !important;
+            line-height: 1 !important;
+            border: none !important;
+        }
+        .cinematic-close:hover {
+            color: white !important;
+            background: #ff0000 !important;
+            transform: rotate(90deg) scale(1.1);
+            box-shadow: 0 0 15px rgba(255,0,0,0.5);
+        }
+        
+        /* Scanner corners */
+        .scan-corner {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border-color: #ff0000;
+            border-style: solid;
+            z-index: 10;
+            pointer-events: none;
+            opacity: 0.8;
+            transition: all 0.3s;
+        }
+        .cinematic-overlay.open .scan-corner {
+            animation: pulse-corner 2s infinite;
+        }
+        .top-left { top: 10px; left: 10px; border-width: 3px 0 0 3px; border-top-left-radius: 15px; }
+        .top-right { top: 10px; right: 10px; border-width: 3px 3px 0 0; border-top-right-radius: 15px; }
+        .bottom-left { bottom: 10px; left: 10px; border-width: 0 0 3px 3px; border-bottom-left-radius: 15px; }
+        .bottom-right { bottom: 10px; right: 10px; border-width: 0 3px 3px 0; border-bottom-right-radius: 15px; }
+        
+        @keyframes pulse-corner {
+            0%, 100% { opacity: 0.5; box-shadow: 0 0 0 transparent; }
+            50% { opacity: 1; filter: drop-shadow(0 0 6px rgba(255,0,0,0.8)); }
+        }
+
+        /* Laser */
+        .scanner-laser {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: #ff0000;
+            box-shadow: 0 0 4px #ff0000, 0 0 10px #ff0000, 0 0 20px #ff0000;
+            animation: scan-laser 2.5s ease-in-out infinite;
+            z-index: 5;
+            pointer-events: none;
+            opacity: 0;
+        }
+        .cinematic-overlay.open .scanner-laser {
+            opacity: 1;
+        }
+        @keyframes scan-laser {
+            0% { top: 15px; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: calc(100% - 15px); opacity: 0; }
+        }
+
+        /* html5-qrcode overrides */
+        #reader {
+            border: none !important;
+            background: transparent !important;
+            border-radius: 16px !important;
+        }
+        #reader video {
+            border-radius: 16px !important;
+            object-fit: cover !important;
+        }
+        #reader__dashboard_section_csr button {
+            background: rgba(255, 0, 0, 0.7) !important;
+            color: white !important;
+            border: 1px solid rgba(255, 0, 0, 0.3) !important;
+            padding: 8px 20px !important;
+            border-radius: 20px !important;
+            font-family: inherit !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            cursor: pointer !important;
+            transition: all 0.2s !important;
+            margin-top: 15px !important;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        #reader__dashboard_section_csr button:hover {
+            background: #ff0000 !important;
+            box-shadow: 0 6px 15px rgba(255,0,0,0.4) !important;
+            transform: translateY(-1px);
+        }
+        #reader__dashboard_section_csr span,
+        #reader__dashboard_section_csr div {
+            color: rgba(255,255,255,0.6) !important;
+            font-size: 12px !important;
+            margin-top: 5px !important;
+        }
+        #reader a {
+            color: #ff0000 !important;
+            text-decoration: none !important;
+            font-weight: 600 !important;
+            opacity: 0.8;
+            transition: opacity 0.2s;
+        }
+        #reader a:hover { opacity: 1; }
+        #reader__scan_region { background: transparent !important; }
+
         .pos-layout {
             display: flex;
             height: 100vh;
@@ -540,13 +680,22 @@
                 <span>Ronin Chopsticks</span>
             </div>
 
-            <div class="pos-search">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                </svg>
-                <input type="text" id="searchInput" placeholder="Search products or scan barcode..."
-                    oninput="filterProducts()">
+            <div style="display: flex; flex: 1; max-width: 420px; gap: 8px;">
+                <div class="pos-search" style="max-width: none;">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <input type="text" id="searchInput" placeholder="Search products or scan barcode..."
+                        oninput="filterProducts()">
+                </div>
+                <button class="btn btn-ghost" onclick="openScanner()" title="Scan Barcode" style="padding: 0 12px; border: 1.5px solid #e0e0e0; border-radius: var(--radius); background: white; color: var(--gray-dark); cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center;"
+                    onmouseover="this.style.borderColor='var(--primary)'; this.style.color='var(--primary)';"
+                    onmouseout="this.style.borderColor='#e0e0e0'; this.style.color='var(--gray-dark)';">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="20" height="20">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm14 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/>
+                    </svg>
+                </button>
             </div>
 
             <div class="pos-user">
@@ -686,6 +835,33 @@
     </div>
 </div>
 
+<!-- Cinematic Scanner Modal -->
+<div class="modal-overlay cinematic-overlay" id="scannerModal">
+    <div class="modal cinematic-scanner" style="max-width: 440px;">
+        <div class="modal-header cinematic-header">
+            <span class="modal-title" style="display: flex; align-items: center; gap: 8px;">
+                <svg fill="none" stroke="#ff0000" viewBox="0 0 24 24" width="20" height="20">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm14 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/>
+                </svg>
+                Scanner Mode
+            </span>
+            <button class="modal-close cinematic-close" onclick="closeScanner()">×</button>
+        </div>
+        <div style="position: relative; border-radius: 16px; overflow: hidden; background: #000; box-shadow: 0 0 0 2px rgba(255,0,0,0.15) inset;">
+            <div id="reader" style="width: 100%;"></div>
+            <div class="scanner-laser"></div>
+            <!-- Corners -->
+            <div class="scan-corner top-left"></div>
+            <div class="scan-corner top-right"></div>
+            <div class="scan-corner bottom-left"></div>
+            <div class="scan-corner bottom-right"></div>
+        </div>
+        <p style="text-align: center; color: rgba(255,255,255,0.4); font-size: 11px; margin-top: 16px; margin-bottom: 0px; text-transform: uppercase; letter-spacing: 1px;">
+            Align the barcode within the frame
+        </p>
+    </div>
+</div>
+
 <!-- Cash Input Modal -->
 <div class="modal-overlay" id="cashModal">
     <div class="modal" style="max-width:340px;">
@@ -712,6 +888,7 @@
     </div>
 </div>
 
+
 <script>
 // ── Auth Guard ──
 const token = localStorage.getItem('pos_token');
@@ -730,7 +907,7 @@ let cart           = [];
 let selectedPayment = 'cash';
 let currentSaleId  = null;
 
-const API = 'http://localhost:3000/api';
+const API = '/api';
 const headers = () => ({
     'Content-Type': 'application/json',
     'Authorization': `Bearer ${token}`
@@ -897,7 +1074,6 @@ function selectPayment(method) {
     document.getElementById(`pay-${method}`).classList.add('active');
 }
 
-// ── Checkout ──
 async function processCheckout() {
     if (!cart.length) return;
 
@@ -919,7 +1095,7 @@ async function processCheckout() {
     }
 
     const handler = PaystackPop.setup({
-        key:      'pk_test_627642f1011318170665417b9124d2c8de04aa1d',
+        key:      'pk_live_9f3d44331f42dd4f62aacb99217a8dbda5ff3606',
         email:    'customer@ronin.com',
         amount:   Math.round(total * 100),
         currency: 'GHS',
@@ -1049,6 +1225,48 @@ function newSale() {
     document.getElementById('receiptModal').classList.remove('open');
     renderCart();
     loadProducts();
+}
+
+// ── Barcode Scanner Logic ──
+let html5QrcodeScanner = null;
+
+function onScanSuccess(decodedText, decodedResult) {
+    const searchInput = document.getElementById('searchInput');
+    searchInput.value = decodedText;
+    filterProducts();
+    
+    // Auto-add to cart if exact match found
+    const matchedProduct = products.find(p => p.barcode === decodedText || p.product_id.toString() === decodedText);
+    if (matchedProduct && matchedProduct.quantity > 0) {
+        addToCart(matchedProduct.product_id);
+    }
+    
+    closeScanner();
+}
+
+function onScanFailure(error) {
+    // silently handle scan failure
+}
+
+function openScanner() {
+    document.getElementById('scannerModal').classList.add('open');
+    if (!html5QrcodeScanner) {
+        html5QrcodeScanner = new Html5QrcodeScanner(
+            "reader",
+            { fps: 10, qrbox: {width: 250, height: 150} },
+            false
+        );
+    }
+    html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+}
+
+function closeScanner() {
+    document.getElementById('scannerModal').classList.remove('open');
+    if (html5QrcodeScanner) {
+        html5QrcodeScanner.clear().catch(error => {
+            console.error("Failed to clear scanner.", error);
+        });
+    }
 }
 
 // ── Init ──

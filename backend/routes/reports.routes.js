@@ -115,4 +115,69 @@ router.get('/cashiers', async (req, res) => {
     }
 });
 
+// GET /api/reports/categories
+router.get('/categories', async (req, res) => {
+    const days = req.query.days || 30;
+    try {
+        const [rows] = await db.query(
+            `SELECT
+                COALESCE(p.category, 'Uncategorised') AS category,
+                SUM(si.quantity)                       AS total_qty,
+                SUM(si.quantity * si.price)            AS total_revenue
+             FROM Sales_Items si
+             JOIN Products p ON si.product_id = p.product_id
+             JOIN Sales s    ON si.sale_id    = s.sale_id
+             WHERE s.date >= DATE_SUB(NOW(), INTERVAL ? DAY)
+             GROUP BY p.category
+             ORDER BY total_revenue DESC`,
+            [days]
+        );
+        res.json(rows);
+    } catch (err) {
+        res.status(500).json({ message: 'Server error.' });
+    }
+});
+
+// GET /api/reports/peak-hours
+router.get('/peak-hours', async (req, res) => {
+    const days = req.query.days || 30;
+    try {
+        const [rows] = await db.query(
+            `SELECT
+                HOUR(date)              AS hour,
+                COUNT(*)                AS total_sales,
+                COALESCE(SUM(total_amount), 0) AS revenue
+             FROM Sales
+             WHERE date >= DATE_SUB(NOW(), INTERVAL ? DAY)
+             GROUP BY HOUR(date)
+             ORDER BY hour ASC`,
+            [days]
+        );
+        res.json(rows);
+    } catch (err) {
+        res.status(500).json({ message: 'Server error.' });
+    }
+});
+
+// GET /api/reports/payments-revenue — payment method breakdown with revenue
+router.get('/payments-revenue', async (req, res) => {
+    const days = req.query.days || 30;
+    try {
+        const [rows] = await db.query(
+            `SELECT
+                payment_method            AS method,
+                COUNT(*)                  AS count,
+                COALESCE(SUM(total_amount), 0) AS revenue
+             FROM Sales
+             WHERE date >= DATE_SUB(NOW(), INTERVAL ? DAY)
+             GROUP BY payment_method
+             ORDER BY revenue DESC`,
+            [days]
+        );
+        res.json(rows);
+    } catch (err) {
+        res.status(500).json({ message: 'Server error.' });
+    }
+});
+
 module.exports = router;

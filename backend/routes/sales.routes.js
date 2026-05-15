@@ -83,6 +83,23 @@ router.post('/', async (req, res) => {
         );
 
         await conn.commit();
+
+        // 4. Sync updated stock levels to the website
+        try {
+            for (const item of items) {
+                const [[prod]] = await conn.query(
+                    'SELECT product_name, quantity FROM Products WHERE product_id = ?',
+                    [item.product_id]
+                );
+                if (prod) {
+                    const { syncStockToWebsite } = require('../utils/websiteSync');
+                    syncStockToWebsite(prod.product_name, prod.quantity);
+                }
+            }
+        } catch (syncErr) {
+            console.error('Website sync error after sale:', syncErr);
+        }
+
         res.json({ sale_id, message: 'Sale completed successfully.' });
 
     } catch (err) {

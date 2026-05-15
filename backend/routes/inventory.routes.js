@@ -26,7 +26,25 @@ router.post('/', async (req, res) => {
              VALUES (?, ?, ?)`,
             [product_id, adjustment, reason]
         );
-        res.json({ message: 'Adjustment logged.' });
+
+        // Update the actual Products table
+        await db.query(
+            `UPDATE Products SET quantity = quantity + ? WHERE product_id = ?`,
+            [adjustment, product_id]
+        );
+
+        // Fetch updated data for sync
+        const [[prod]] = await db.query(
+            'SELECT product_name, quantity FROM Products WHERE product_id = ?',
+            [product_id]
+        );
+
+        if (prod) {
+            const { syncStockToWebsite } = require('../utils/websiteSync');
+            syncStockToWebsite(prod.product_name, prod.quantity);
+        }
+
+        res.json({ message: 'Adjustment logged and synced.' });
     } catch (err) {
         res.status(500).json({ message: 'Server error.' });
     }

@@ -243,27 +243,46 @@
                     <span class="card-title">Session Information</span>
                 </div>
                 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;">
-                    <div style="padding:16px;background:#f9f9f9;
-                        border-radius:10px;text-align:center;">
+                    <div style="padding:16px;background:#f9f9f9;border-radius:10px;text-align:center;">
                         <div style="font-size:22px;margin-bottom:6px;">🖥️</div>
                         <div style="font-size:12px;color:#888;">Browser</div>
-                        <div style="font-size:13px;font-weight:600;margin-top:4px;"
-                            id="browserInfo">—</div>
+                        <div style="font-size:13px;font-weight:600;margin-top:4px;" id="browserInfo">—</div>
                     </div>
-                    <div style="padding:16px;background:#f9f9f9;
-                        border-radius:10px;text-align:center;">
+                    <div style="padding:16px;background:#f9f9f9;border-radius:10px;text-align:center;">
                         <div style="font-size:22px;margin-bottom:6px;">🕐</div>
                         <div style="font-size:12px;color:#888;">Session Started</div>
-                        <div style="font-size:13px;font-weight:600;margin-top:4px;"
-                            id="sessionTime">—</div>
+                        <div style="font-size:13px;font-weight:600;margin-top:4px;" id="sessionTime">—</div>
                     </div>
-                    <div style="padding:16px;background:#f9f9f9;
-                        border-radius:10px;text-align:center;">
+                    <div style="padding:16px;background:#f9f9f9;border-radius:10px;text-align:center;">
                         <div style="font-size:22px;margin-bottom:6px;">🔐</div>
                         <div style="font-size:12px;color:#888;">Token Status</div>
-                        <div style="font-size:13px;font-weight:600;
-                            color:#27ae60;margin-top:4px;">Active</div>
+                        <div style="font-size:13px;font-weight:600;color:#27ae60;margin-top:4px;">Active</div>
                     </div>
+                </div>
+            </div>
+
+            <!-- Danger Zone — admin only -->
+            <div id="dangerZone" class="card" style="margin-top:20px;border:2px solid #c0392b;display:none;">
+                <div class="card-header">
+                    <span class="card-title" style="color:#c0392b;">&#9888; Danger Zone</span>
+                </div>
+                <div style="background:#fff5f5;border-radius:10px;padding:20px;">
+                    <p style="font-size:13.5px;font-weight:600;color:#c0392b;margin-bottom:6px;">Reset All Transactional Data</p>
+                    <p style="font-size:13px;color:#888;margin-bottom:16px;line-height:1.7;">
+                        This will permanently delete all <strong>sales, receipts, payments, inventory logs, and customers</strong>.
+                        Products and user accounts are preserved. <strong>This action cannot be undone.</strong>
+                    </p>
+                    <div class="form-group">
+                        <label class="form-label" style="color:#c0392b;">Type <strong>RESET</strong> to confirm</label>
+                        <input type="text" id="resetConfirmInput" class="form-control"
+                            placeholder="Type RESET here..."
+                            style="border-color:#f5c6c2;max-width:320px;">
+                    </div>
+                    <div class="alert alert-error" id="resetError"></div>
+                    <div class="alert alert-success" id="resetSuccess"></div>
+                    <button class="btn btn-danger" onclick="resetAllData()" id="resetBtn">
+                        🗑 Reset All Data
+                    </button>
                 </div>
             </div>
 
@@ -276,7 +295,7 @@ const token = localStorage.getItem('pos_token');
 const user  = JSON.parse(localStorage.getItem('pos_user') || '{}');
 if (!token) window.location.href = 'index.html';
 
-const API     = 'http://localhost:3000/api';
+const API     = '/api';
 const headers = () => ({
     'Content-Type': 'application/json',
     'Authorization': `Bearer ${token}`
@@ -437,6 +456,50 @@ async function changePassword() {
 function logout() {
     localStorage.clear();
     window.location.href = 'index.html';
+}
+
+// Show danger zone for admins only
+if (user.role === 'admin') {
+    document.getElementById('dangerZone').style.display = 'block';
+}
+
+async function resetAllData() {
+    const input  = document.getElementById('resetConfirmInput').value.trim();
+    const errEl  = document.getElementById('resetError');
+    const succEl = document.getElementById('resetSuccess');
+    errEl.classList.remove('show');
+    succEl.classList.remove('show');
+
+    if (input !== 'RESET') {
+        errEl.textContent = 'You must type exactly RESET (in capitals) to confirm.';
+        errEl.classList.add('show');
+        return;
+    }
+
+    const btn = document.getElementById('resetBtn');
+    btn.disabled = true;
+    btn.textContent = 'Resetting...';
+
+    try {
+        const res  = await fetch(`${API}/admin/reset-data`, {
+            method: 'POST', headers: headers()
+        });
+        const data = await res.json();
+        if (res.ok) {
+            succEl.textContent = '✅ ' + data.message;
+            succEl.classList.add('show');
+            document.getElementById('resetConfirmInput').value = '';
+        } else {
+            errEl.textContent = data.message || 'Reset failed.';
+            errEl.classList.add('show');
+        }
+    } catch {
+        errEl.textContent = 'Could not connect to server.';
+        errEl.classList.add('show');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '🗑 Reset All Data';
+    }
 }
 </script>
 

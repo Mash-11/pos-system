@@ -320,7 +320,7 @@ document.getElementById('userAvatar').textContent = (user.username||'A')[0].toUp
 document.getElementById('userName').textContent   = user.username || 'User';
 document.getElementById('userRole').textContent   = user.role || 'staff';
 
-const API     = 'http://localhost:3000/api';
+const API     = '/api';
 const headers = () => ({
     'Content-Type': 'application/json',
     'Authorization': `Bearer ${token}`

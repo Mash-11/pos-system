@@ -78,6 +78,13 @@ router.put('/:id', upload.single('image'), async (req, res) => {
                       barcode || null, req.params.id];
         }
         await db.query(query, params);
+
+        // Sync with website
+        if (product_name && quantity !== undefined) {
+            const { syncStockToWebsite } = require('../utils/websiteSync');
+            syncStockToWebsite(product_name, quantity);
+        }
+
         res.json({ message: 'Product updated.' });
     } catch (err) {
         console.error(err);

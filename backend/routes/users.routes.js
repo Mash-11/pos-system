@@ -42,6 +42,9 @@ router.delete('/:id', async (req, res) => {
         await db.query('DELETE FROM Users WHERE user_id = ?', [req.params.id]);
         res.json({ message: 'User deleted.' });
     } catch (err) {
+        if (err.code === 'ER_ROW_IS_REFERENCED_2') {
+            return res.status(400).json({ message: 'Cannot delete this user because they have processed sales. Please reassign or disable the user instead.' });
+        }
         res.status(500).json({ message: 'Server error.' });
     }
 });

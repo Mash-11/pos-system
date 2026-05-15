@@ -200,6 +200,12 @@
     </div>
 </div>
 
+<!-- Toast Notification -->
+<div id="toastContainer" style="
+    position:fixed;top:24px;right:24px;z-index:9999;
+    display:flex;flex-direction:column;gap:10px;
+    pointer-events:none;"></div>
+
 <!-- Add User Modal -->
 <div class="modal-overlay" id="userModal">
     <div class="modal">
@@ -261,7 +267,7 @@ document.getElementById('userAvatar').textContent = (user.username||'A')[0].toUp
 document.getElementById('userName').textContent   = user.username || 'User';
 document.getElementById('userRole').textContent   = user.role || 'admin';
 
-const API     = 'http://localhost:3000/api';
+const API     = '/api';
 const headers = () => ({
     'Content-Type': 'application/json',
     'Authorization': `Bearer ${token}`
@@ -400,15 +406,45 @@ function closeDeleteModal() {
 }
 
 async function confirmDelete() {
+    const username = document.getElementById('deleteUserName').textContent;
     try {
-        await fetch(`${API}/users/${deletingId}`, {
+        const res = await fetch(`${API}/users/${deletingId}`, {
             method: 'DELETE', headers: headers()
         });
         closeDeleteModal();
-        loadUsers();
+        if (res.ok) {
+            showToast(`✅ User "${username}" has been deleted successfully.`, 'success');
+            loadUsers();
+        } else {
+            const data = await res.json();
+            showToast(`❌ Could not delete user: ${data.message || 'Server error.'}`, 'error');
+        }
     } catch {
-        alert('Could not delete user.');
+        closeDeleteModal();
+        showToast('❌ Could not connect to server. Please try again.', 'error');
     }
+}
+
+function showToast(message, type = 'success') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    const bg = type === 'success' ? '#27ae60' : '#c0392b';
+    toast.style.cssText = `
+        background:${bg};color:white;padding:14px 20px;
+        border-radius:10px;font-size:13.5px;font-weight:600;
+        box-shadow:0 4px 20px rgba(0,0,0,0.18);
+        pointer-events:all;max-width:360px;
+        animation:slideInToast 0.3s ease;
+        display:flex;align-items:center;gap:10px;
+        line-height:1.5;
+    `;
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.4s';
+        setTimeout(() => toast.remove(), 400);
+    }, 3500);
 }
 
 function logout() {
@@ -418,6 +454,13 @@ function logout() {
 
 loadUsers();
 </script>
+
+<style>
+@keyframes slideInToast {
+    from { transform: translateX(100%); opacity: 0; }
+    to   { transform: translateX(0);    opacity: 1; }
+}
+</style>
 
 </body>
 </html>

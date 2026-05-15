@@ -99,6 +99,9 @@
         <div class="topbar">
             <span class="topbar-title">Product Management</span>
             <div class="topbar-right">
+                <button class="btn btn-ghost" onclick="exportCSV()">
+                    ⬇ Export CSV
+                </button>
                 <button class="btn btn-primary" onclick="openAddModal()">
                     + Add Product
                 </button>
@@ -295,7 +298,7 @@ document.getElementById('userAvatar').textContent = (user.username||'A')[0].toUp
 document.getElementById('userName').textContent   = user.username || 'User';
 document.getElementById('userRole').textContent   = user.role || 'staff';
 
-const API     = 'http://localhost:3000/api';
+const API     = '/api';
 const headers = () => ({
     'Content-Type': 'application/json',
     'Authorization': `Bearer ${token}`
@@ -304,6 +307,45 @@ const headers = () => ({
 let allProducts = [];
 let editingId   = null;
 let deletingId  = null;
+
+
+
+function exportCSV() {
+    if (!allProducts.length) {
+        alert('No products to export.');
+        return;
+    }
+
+    let csv = 'RONIN CHOPSTICKS — PRODUCT REPORT\n';
+    csv += `Generated: ${new Date().toLocaleString()}\n\n`;
+    csv += 'ID,Product Name,Category,Price (GHS),Stock,Barcode,Status\n';
+
+    allProducts.forEach(p => {
+        const status = p.quantity <= 0 ? 'Out of Stock'
+                     : p.quantity <= 5 ? 'Low Stock'
+                     : 'In Stock';
+        csv += `${p.product_id},"${p.product_name}",`;
+        csv += `"${p.category || ''}",${parseFloat(p.price).toFixed(2)},`;
+        csv += `${p.quantity},"${p.barcode || ''}",${status}\n`;
+    });
+
+    // Summary at bottom
+    csv += `\nTOTAL PRODUCTS,${allProducts.length}\n`;
+    csv += `IN STOCK,${allProducts.filter(p => p.quantity > 5).length}\n`;
+    csv += `LOW STOCK,${allProducts.filter(p => p.quantity > 0 && p.quantity <= 5).length}\n`;
+    csv += `OUT OF STOCK,${allProducts.filter(p => p.quantity <= 0).length}\n`;
+    csv += `TOTAL INVENTORY VALUE,GHS ${allProducts.reduce((s, p) =>
+        s + (parseFloat(p.price) * parseInt(p.quantity)), 0).toFixed(2)}\n`;
+
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = `ronin-products-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
 
 async function loadProducts() {
     try {
@@ -362,7 +404,7 @@ function renderTable(prods) {
             <td style="font-size:12px;color:#aaa;">${p.barcode || '—'}</td>
             <td>
                 ${p.quantity <= 0
-                    ? '<span class="badge badge-danger">Out of Stock</span>'
+                    ? '<span class="badge badge-out-of-stock">Out of Stock</span>'
                     : p.quantity <= 5
                     ? '<span class="badge badge-warning">Low Stock</span>'
                     : '<span class="badge badge-success">In Stock</span>'
