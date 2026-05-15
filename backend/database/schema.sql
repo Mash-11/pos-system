@@ -1,4 +1,4 @@
-USE pos_db;
+USE defaultdb;
 
 -- 1. Users
 CREATE TABLE Users (
