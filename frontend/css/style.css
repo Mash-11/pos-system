@@ -613,19 +613,44 @@ tbody tr:last-child td { border-bottom: none; }
     /* Stats grid — 2 columns on mobile */
     .stats-grid {
         grid-template-columns: repeat(2, 1fr);
-        gap: 10px;
+        gap: 12px;
     }
 
-    .stat-card { padding: 14px 16px; }
-    .stat-value { font-size: 18px; }
+    .stat-card { 
+        padding: 12px 14px;
+        gap: 12px;
+    }
+    .stat-icon {
+        width: 36px;
+        height: 36px;
+    }
+    .stat-icon svg {
+        width: 18px;
+        height: 18px;
+    }
+    .stat-value { font-size: 16px; }
+    .stat-label { font-size: 10px; }
 
     /* Cards */
     .card { padding: 16px; }
 
-    /* Tables scroll horizontally */
-    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    /* Header controls */
+    .card-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+    .card-header .btn { width: 100%; justify-content: center; }
 
-    table { min-width: 500px; }
+    /* Tables scroll horizontally */
+    .table-wrap { 
+        overflow-x: auto; 
+        -webkit-overflow-scrolling: touch;
+        margin: 0 -16px;
+        padding: 0 16px;
+    }
+
+    table { min-width: 600px; }
 
     /* Modal full screen on mobile */
     .modal-overlay { align-items: flex-end; padding: 0; }
