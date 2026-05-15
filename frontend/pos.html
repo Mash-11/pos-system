@@ -664,6 +664,151 @@
             gap: 10px;
             margin-top: 20px;
         }
+
+        /* ── Mobile Cart FAB ── */
+        .mobile-cart-fab {
+            display: none;
+            position: fixed;
+            bottom: 76px;
+            right: 16px;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ff1a1a, #cc0000);
+            color: white;
+            border: none;
+            cursor: pointer;
+            z-index: 998;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            box-shadow: 0 4px 20px rgba(255,0,0,0.4);
+            transition: transform 0.2s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .mobile-cart-fab:active { transform: scale(0.88); }
+        .fab-badge {
+            position: absolute;
+            top: -4px; right: -4px;
+            background: #000;
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            min-width: 20px; height: 20px;
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            padding: 0 5px;
+            border: 2px solid #fff;
+            font-family: inherit;
+        }
+
+        /* ── Cart Overlay ── */
+        .cart-overlay-bg {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.45);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 999;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .cart-overlay-bg.show { opacity: 1; }
+
+        /* ── Mobile Close Button ── */
+        .cart-close-mobile {
+            display: none;
+            align-items: center; justify-content: center;
+            background: #f5f5f5;
+            border: none;
+            width: 32px; height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            color: #333;
+            -webkit-tap-highlight-color: transparent;
+            transition: background 0.2s;
+        }
+        .cart-close-mobile:active { background: #e0e0e0; }
+        body.dark .cart-close-mobile { background: #333; color: #fff; }
+
+        /* ── Mobile POS Overrides ── */
+        @media (max-width: 768px) {
+            .pos-layout { flex-direction: column; height: auto; min-height: 100vh; }
+            .pos-left { height: auto; min-height: 100vh; }
+
+            .pos-right {
+                position: fixed !important;
+                inset: 0 !important;
+                width: 100% !important;
+                height: 100% !important;
+                z-index: 1000;
+                transform: translateY(100%);
+                transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+                border: none !important;
+                border-radius: 0;
+                min-height: unset !important;
+            }
+            .pos-right.cart-open { transform: translateY(0); }
+
+            .mobile-cart-fab { display: flex !important; }
+            .cart-close-mobile { display: flex !important; }
+            .cart-overlay-bg { display: block; }
+
+            /* Topbar */
+            .pos-topbar { padding: 10px 14px; gap: 8px; flex-wrap: nowrap; }
+            .pos-logo span { display: none; }
+            .pos-logo img { width: 30px; height: 30px; }
+            .pos-user span { display: none; }
+            .pos-user .user-avatar { width: 28px; height: 28px; font-size: 11px; }
+            .pos-topbar > div[style] { max-width: none !important; }
+            .pos-search input { font-size: 14px; padding: 10px 14px 10px 36px; border-radius: 12px; }
+
+            /* Categories */
+            .categories { padding: 8px 14px; gap: 6px; }
+            .cat-btn { padding: 7px 14px; font-size: 12px; border-radius: 20px; }
+
+            /* Products */
+            .products-grid {
+                grid-template-columns: repeat(2, 1fr) !important;
+                gap: 10px;
+                padding: 10px 14px 140px;
+            }
+            .product-card { padding: 12px 10px; border-radius: 14px; }
+            .product-emoji { font-size: 26px; margin-bottom: 4px; }
+            .product-name { font-size: 11.5px; }
+            .product-price { font-size: 12.5px; }
+            .product-stock { font-size: 10px; }
+            .product-card img { height: 70px !important; }
+
+            /* Bottom Nav — iOS-style */
+            .pos-nav {
+                bottom: 0; left: 0; right: 0;
+                transform: none;
+                border-radius: 0;
+                padding: 6px 8px;
+                padding-bottom: max(6px, env(safe-area-inset-bottom));
+                background: rgba(0,0,0,0.92);
+                backdrop-filter: blur(20px);
+                -webkit-backdrop-filter: blur(20px);
+            }
+            .pos-nav a {
+                flex: 1; text-align: center;
+                padding: 8px 4px; font-size: 10px; border-radius: 8px;
+            }
+
+            /* Cart panel */
+            .cart-header {
+                padding: 14px 18px;
+                padding-top: max(14px, env(safe-area-inset-top));
+            }
+            .cart-items { padding: 10px 18px; }
+            .cart-footer {
+                padding: 12px 18px;
+                padding-bottom: max(12px, env(safe-area-inset-bottom));
+            }
+        }
     </style>
 </head>
 <body>
@@ -722,6 +867,7 @@
     <div class="pos-right">
 
         <div class="cart-header">
+            <button class="cart-close-mobile" onclick="closeMobileCart()" title="Back">✕</button>
             <span class="cart-title">Current Order</span>
             <span class="cart-count" id="cartCount">0</span>
         </div>
@@ -784,6 +930,15 @@
         </div>
     </div>
 </div>
+
+<!-- Cart Overlay -->
+<div class="cart-overlay-bg" id="cartOverlay" onclick="closeMobileCart()"></div>
+
+<!-- Mobile Cart FAB -->
+<button class="mobile-cart-fab" id="cartFab" onclick="openMobileCart()">
+    🛒
+    <span class="fab-badge" id="fabBadge">0</span>
+</button>
 
 <!-- Bottom Nav -->
 <nav class="pos-nav">
@@ -1015,6 +1170,9 @@ function removeFromCart(productId) {
 function renderCart() {
     const container = document.getElementById('cartItems');
     document.getElementById('cartCount').textContent = cart.length;
+    // Update mobile FAB badge
+    const fabBadge = document.getElementById('fabBadge');
+    if (fabBadge) fabBadge.textContent = cart.reduce((s, i) => s + i.qty, 0);
 
     if (!cart.length) {
         container.innerHTML = `
@@ -1267,6 +1425,18 @@ function closeScanner() {
             console.error("Failed to clear scanner.", error);
         });
     }
+}
+
+// ── Mobile Cart Toggle ──
+function openMobileCart() {
+    document.querySelector('.pos-right').classList.add('cart-open');
+    document.getElementById('cartOverlay').classList.add('show');
+    document.body.style.overflow = 'hidden';
+}
+function closeMobileCart() {
+    document.querySelector('.pos-right').classList.remove('cart-open');
+    document.getElementById('cartOverlay').classList.remove('show');
+    document.body.style.overflow = '';
 }
 
 // ── Init ──
