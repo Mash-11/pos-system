@@ -74,4 +74,4 @@ CREATE TABLE Payments (
 
 -- Default admin user (password: admin123)
 INSERT INTO Users (username, password_hash, role)
-VALUES ('admin', '$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.', 'admin');
+VALUES ('admin', '$2b$10$nQsowA6nAQ6amL6I1Bxzb.SmEoy.ZSPZnU.9xNrp/7CNJftddZ.zG', 'admin');
