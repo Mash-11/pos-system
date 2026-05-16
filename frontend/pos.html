@@ -246,6 +246,9 @@
             border-bottom: 1px solid #ebebeb;
             overflow-x: auto;
             scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+            position: relative;
+            z-index: 40;
         }
 
         .categories::-webkit-scrollbar { display: none; }
@@ -669,7 +672,7 @@
         .mobile-cart-fab {
             display: none;
             position: fixed;
-            bottom: 80px;
+            bottom: 110px;
             right: 20px;
             width: 60px;
             height: 60px;
