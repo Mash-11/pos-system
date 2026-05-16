@@ -16,6 +16,10 @@
       "dest": "backend/server.js"
     },
     {
+      "src": "/uploads/(.*)",
+      "dest": "frontend/uploads/$1"
+    },
+    {
       "src": "/(.*)",
       "dest": "frontend/$1"
     }
