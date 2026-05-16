@@ -547,17 +547,22 @@ tbody tr:last-child td { border-bottom: none; }
 /* ── Responsive — Mobile (max 768px) ── */
 @media (max-width: 768px) {
 
-    /* Sidebar becomes bottom nav on mobile */
+    /* Sidebar becomes WhatsApp floating glass bar on mobile */
     .sidebar {
-        width: 100% !important;
+        width: auto !important;
         height: auto;
-        padding-bottom: env(safe-area-inset-bottom);
+        padding: 6px;
         flex-direction: row;
         top: auto;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        border-top: 1px solid #333;
+        bottom: max(16px, env(safe-area-inset-bottom));
+        left: 16px;
+        right: 16px;
+        border-radius: 40px;
+        background: rgba(30, 30, 30, 0.85);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
         z-index: 999;
     }
 
@@ -571,6 +576,7 @@ tbody tr:last-child td { border-bottom: none; }
         scrollbar-width: none;
         -webkit-overflow-scrolling: touch;
         flex: 1;
+        border: none;
     }
 
     .sidebar-nav::-webkit-scrollbar { display: none; }
@@ -579,21 +585,22 @@ tbody tr:last-child td { border-bottom: none; }
 
     .nav-item {
         flex-direction: column;
-        padding: 10px 16px;
+        padding: 8px 16px;
         font-size: 10px;
         gap: 4px;
-        border-left: none !important;
-        border-top: 3px solid transparent;
+        border: none !important;
+        border-radius: 20px;
         white-space: nowrap;
-        min-width: 65px;
+        min-width: auto;
         justify-content: center;
         align-items: center;
         flex-shrink: 0;
+        color: #aaa;
     }
 
     .nav-item.active {
-        border-top-color: var(--primary);
-        border-left-color: transparent !important;
+        background: rgba(255, 255, 255, 0.15);
+        color: #fff;
     }
 
     .nav-item svg {

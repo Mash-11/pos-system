@@ -787,20 +787,38 @@
             .product-stock { font-size: 10px; }
             .product-card img { height: 70px !important; }
 
-            /* Bottom Nav — iOS-style */
+            /* Bottom Nav — WhatsApp Floating Glass Bar */
             .pos-nav {
-                bottom: 0; left: 0; right: 0;
+                bottom: max(16px, env(safe-area-inset-bottom));
+                left: 16px;
+                right: 16px;
+                width: auto;
                 transform: none;
-                border-radius: 0;
-                padding: 6px 8px;
-                padding-bottom: max(6px, env(safe-area-inset-bottom));
-                background: rgba(0,0,0,0.92);
+                border-radius: 40px;
+                padding: 6px 12px;
+                background: rgba(30, 30, 30, 0.85);
                 backdrop-filter: blur(20px);
                 -webkit-backdrop-filter: blur(20px);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+                display: flex;
+                justify-content: space-around;
             }
             .pos-nav a {
-                flex: 1; text-align: center;
-                padding: 8px 4px; font-size: 10px; border-radius: 8px;
+                flex: none;
+                text-align: center;
+                padding: 8px 12px;
+                font-size: 10px;
+                border-radius: 20px;
+                color: #aaa;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 4px;
+            }
+            .pos-nav a.active {
+                background: rgba(255, 255, 255, 0.15);
+                color: #fff;
             }
 
             /* Cart panel */
@@ -1095,7 +1113,8 @@ function renderCategories(prods) {
     const container = document.getElementById('categories');
     container.innerHTML = cats.map((c, i) =>
         `<button class="cat-btn ${i===0?'active':''}"
-            onclick="filterByCategory('${c}', this)">
+            data-cat="${c.replace(/"/g, '&quot;')}"
+            onclick="filterByCategory(this.getAttribute('data-cat'), this)">
             ${c}
         </button>`
     ).join('');
@@ -1129,19 +1148,28 @@ function renderProducts(prods) {
 
 function filterByCategory(cat, el) {
     document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
-    el.classList.add('active');
-    const filtered = cat === 'All' || cat === 'all'
-        ? products
-        : products.filter(p => p.category === cat);
-    renderProducts(filtered);
+    if (el) el.classList.add('active');
+    filterProducts();
 }
 
 function filterProducts() {
     const q = document.getElementById('searchInput').value.toLowerCase();
-    const filtered = products.filter(p =>
-        p.product_name.toLowerCase().includes(q) ||
-        (p.barcode && p.barcode.includes(q))
-    );
+    const activeCatEl = document.querySelector('.cat-btn.active');
+    const activeCat = activeCatEl ? activeCatEl.getAttribute('data-cat') : 'All';
+
+    let filtered = products;
+
+    if (activeCat && activeCat !== 'All' && activeCat !== 'all') {
+        filtered = filtered.filter(p => p.category === activeCat);
+    }
+
+    if (q) {
+        filtered = filtered.filter(p =>
+            p.product_name.toLowerCase().includes(q) ||
+            (p.barcode && p.barcode.includes(q))
+        );
+    }
+    
     renderProducts(filtered);
 }
 
