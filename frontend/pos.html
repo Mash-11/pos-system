@@ -769,13 +769,15 @@
             .cart-overlay-bg { display: block; }
 
             /* Topbar */
-            .pos-topbar { padding: 10px 14px; gap: 8px; flex-wrap: nowrap; }
+            .pos-topbar { padding: 10px 12px; gap: 8px; flex-wrap: nowrap; }
             .pos-logo span { display: none; }
-            .pos-logo img { width: 30px; height: 30px; }
+            .pos-logo img { width: 32px; height: 32px; }
             .pos-user span { display: none; }
-            .pos-user .user-avatar { width: 28px; height: 28px; font-size: 11px; }
-            .pos-topbar > div[style] { max-width: none !important; }
-            .pos-search input { font-size: 14px; padding: 10px 14px 10px 36px; border-radius: 12px; }
+            .pos-user .user-avatar { width: 30px; height: 30px; font-size: 12px; }
+            .pos-topbar > div[style] { max-width: none !important; align-items: center; justify-content: center; }
+            .pos-search { flex: 1; }
+            .pos-search input { font-size: 14px; padding: 0 14px 0 36px; border-radius: 12px; height: 40px; border: none; background: #f0f0f0; }
+            button[title="Scan Barcode"] { height: 40px; width: 40px; border-radius: 12px !important; border: none !important; background: #f0f0f0 !important; }
 
             /* Categories */
             .categories { padding: 8px 14px; gap: 6px; }
@@ -815,18 +817,22 @@
             .pos-nav a {
                 flex: none;
                 text-align: center;
-                padding: 8px 12px;
+                padding: 6px 12px;
                 font-size: 10px;
-                border-radius: 20px;
-                color: #aaa;
+                border-radius: 12px;
+                color: #888;
                 display: flex;
                 flex-direction: column;
                 align-items: center;
                 gap: 4px;
+                transition: color 0.2s;
             }
             .pos-nav a.active {
-                background: rgba(255, 255, 255, 0.15);
+                background: transparent;
                 color: #fff;
+            }
+            .pos-nav a.active svg {
+                color: var(--primary-light);
             }
 
             /* Cart panel */

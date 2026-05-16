@@ -572,35 +572,42 @@ tbody tr:last-child td { border-bottom: none; }
         display: flex;
         flex-direction: row;
         padding: 0;
-        overflow-x: auto;
-        scrollbar-width: none;
-        -webkit-overflow-scrolling: touch;
+        justify-content: space-around;
         flex: 1;
         border: none;
     }
 
     .sidebar-nav::-webkit-scrollbar { display: none; }
 
+    .sidebar-nav a[href="dashboard.html"],
+    .sidebar-nav a[href="receipts.html"] {
+        display: none !important;
+    }
+
     .nav-label { display: none; }
 
     .nav-item {
         flex-direction: column;
-        padding: 8px 16px;
+        padding: 6px 12px;
         font-size: 10px;
         gap: 4px;
         border: none !important;
-        border-radius: 20px;
-        white-space: nowrap;
+        border-radius: 12px;
+        color: #888;
         min-width: auto;
         justify-content: center;
         align-items: center;
         flex-shrink: 0;
-        color: #aaa;
+        transition: color 0.2s;
     }
 
     .nav-item.active {
-        background: rgba(255, 255, 255, 0.15);
+        background: transparent;
         color: #fff;
+    }
+
+    .nav-item.active svg {
+        color: var(--primary-light);
     }
 
     .nav-item svg {
