@@ -803,6 +803,7 @@
                 box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
                 display: flex;
                 justify-content: space-around;
+                z-index: 9999;
             }
             .pos-nav a {
                 flex: none;
@@ -966,11 +967,11 @@
 
 <!-- Bottom Nav -->
 <nav class="pos-nav">
-    <a href="pos.html" class="active">🧾 POS</a>
-    <a href="products.html">📦 Products</a>
-    <a href="inventory.html">📊 Inventory</a>
-    <a href="customers.html">👥 Customers</a>
-    <a href="reports.html">📈 Reports</a>
+    <a href="pos.html" class="active"><span style="font-size:16px;">🧾</span><span>POS</span></a>
+    <a href="products.html"><span style="font-size:16px;">📦</span><span>Products</span></a>
+    <a href="inventory.html"><span style="font-size:16px;">📊</span><span>Inventory</span></a>
+    <a href="customers.html"><span style="font-size:16px;">👥</span><span>Customers</span></a>
+    <a href="reports.html"><span style="font-size:16px;">📈</span><span>Reports</span></a>
 </nav>
 
 <!-- Receipt Modal -->
@@ -1113,7 +1114,7 @@ function renderCategories(prods) {
     const container = document.getElementById('categories');
     container.innerHTML = cats.map((c, i) =>
         `<button class="cat-btn ${i===0?'active':''}"
-            data-cat="${c.replace(/"/g, '&quot;')}"
+            data-cat="${String(c).replace(/"/g, '&quot;')}"
             onclick="filterByCategory(this.getAttribute('data-cat'), this)">
             ${c}
         </button>`
@@ -1160,7 +1161,7 @@ function filterProducts() {
     let filtered = products;
 
     if (activeCat && activeCat !== 'All' && activeCat !== 'all') {
-        filtered = filtered.filter(p => p.category === activeCat);
+        filtered = filtered.filter(p => String(p.category).trim().toLowerCase() === String(activeCat).trim().toLowerCase());
     }
 
     if (q) {
