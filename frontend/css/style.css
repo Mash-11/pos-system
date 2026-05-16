@@ -974,6 +974,12 @@ body.dark .cat-btn {
     color: #888;
 }
 
+body.dark .cat-btn.active {
+    background: #ff0000;
+    border-color: #ff0000;
+    color: #ffffff;
+}
+
 body.dark .total-row { color: #888; }
 body.dark .total-row.grand { color: #ffffff; }
 body.dark .total-row.grand span:last-child { color: #ff0000; }

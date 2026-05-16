@@ -883,7 +883,7 @@
                 </button>
             </div>
 
-            <div class="pos-user">
+            <div class="pos-user" onclick="window.location.href='dashboard.html'" style="cursor:pointer;" title="Go to Dashboard">
                 <div class="user-avatar" id="userAvatar">A</div>
                 <span id="userName">Admin</span>
             </div>
@@ -977,7 +977,7 @@
 <!-- Mobile Cart FAB -->
 <button class="mobile-cart-fab" id="cartFab" onclick="openMobileCart()">
     🛒
-    <span class="fab-badge" id="fabBadge">0</span>
+    <span class="fab-badge" id="fabBadge" style="display:none;">0</span>
 </button>
 
 <!-- Bottom Nav -->
@@ -1247,7 +1247,11 @@ function renderCart() {
     document.getElementById('cartCount').textContent = cart.length;
     // Update mobile FAB badge
     const fabBadge = document.getElementById('fabBadge');
-    if (fabBadge) fabBadge.textContent = cart.reduce((s, i) => s + i.qty, 0);
+    if (fabBadge) {
+        const totalQty = cart.reduce((s, i) => s + i.qty, 0);
+        fabBadge.textContent = totalQty;
+        fabBadge.style.display = totalQty > 0 ? 'flex' : 'none';
+    }
 
     if (!cart.length) {
         container.innerHTML = `
