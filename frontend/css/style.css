@@ -7,6 +7,8 @@
     margin: 0;
     padding: 0;
     box-sizing: border-box;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 html, body {
@@ -564,6 +566,7 @@ tbody tr:last-child td { border-bottom: none; }
         border: 1px solid rgba(255, 255, 255, 0.1);
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
         z-index: 999;
+        overflow: hidden;
     }
 
     .sidebar-logo { display: none; }
