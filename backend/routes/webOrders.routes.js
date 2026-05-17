@@ -36,12 +36,23 @@ router.post('/', async (req, res) => {
                 ? item.quantity * item.multipacks 
                 : item.quantity;
 
-            // Update product quantity (case-insensitive name match)
-            // Try exact match first, then partial match
-            const [checkProduct] = await conn.query(
-                `SELECT product_id, quantity FROM Products WHERE LOWER(product_name) = LOWER(?)`,
+            // Update product quantity — exact match first, then LIKE partial match
+            let [checkProduct] = await conn.query(
+                `SELECT product_id, product_name, quantity FROM Products WHERE LOWER(product_name) = LOWER(?)`,
                 [item.name]
             );
+
+            // Fallback: strip pack suffix and try partial match
+            if (!checkProduct.length) {
+                const baseName = item.name.replace(/\s*\(\d+-?pack\)/i, '').trim();
+                [checkProduct] = await conn.query(
+                    `SELECT product_id, product_name, quantity FROM Products
+                     WHERE LOWER(product_name) = LOWER(?)
+                        OR LOWER(product_name) LIKE LOWER(CONCAT('%', ?, '%'))
+                     LIMIT 1`,
+                    [baseName, baseName]
+                );
+            }
 
             if (checkProduct.length > 0) {
                 const currentQty = checkProduct[0].quantity;

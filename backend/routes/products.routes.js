@@ -33,14 +33,37 @@ function parseMultipackFromName(productName) {
     return match ? parseInt(match[1]) : 1;
 }
 
+// GET all products — returns enriched fields for website consumption
 router.get('/', async (req, res) => {
     try {
         const [rows] = await db.query(
             'SELECT * FROM Products ORDER BY product_name ASC'
         );
-        res.json(rows);
+        // Enrich each row with stock alias + multipack info
+        const enriched = rows.map(row => {
+            const multipacks = parseMultipackFromName(row.product_name);
+            return {
+                ...row,
+                stock: row.quantity,          // alias — website expects 'stock'
+                isMultipack: multipacks > 1,
+                multipacks: multipacks
+            };
+        });
+        res.json(enriched);
     } catch (err) {
         console.error(err);
+        res.status(500).json({ message: 'Server error.' });
+    }
+});
+
+// GET /products/stock — lightweight endpoint: [{name, stock}] for quick polling
+router.get('/stock', async (req, res) => {
+    try {
+        const [rows] = await db.query(
+            'SELECT product_name AS name, quantity AS stock FROM Products ORDER BY product_name ASC'
+        );
+        res.json(rows);
+    } catch (err) {
         res.status(500).json({ message: 'Server error.' });
     }
 });

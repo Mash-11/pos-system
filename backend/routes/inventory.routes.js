@@ -50,4 +50,28 @@ router.post('/', async (req, res) => {
     }
 });
 
+// GET /api/inventory/:productName — single product stock lookup
+router.get('/:productName', async (req, res) => {
+    try {
+        const name = req.params.productName;
+        const [[prod]] = await db.query(
+            `SELECT product_name, quantity FROM Products WHERE LOWER(product_name) = LOWER(?) LIMIT 1`,
+            [name]
+        );
+        if (!prod) {
+            return res.status(404).json({ message: 'Product not found.' });
+        }
+        const match = prod.product_name.match(/^(\d+)x\s/i);
+        const multipacks = match ? parseInt(match[1]) : 1;
+        res.json({
+            productName: prod.product_name,
+            stock: prod.quantity,
+            isMultipack: multipacks > 1,
+            multipacks
+        });
+    } catch (err) {
+        res.status(500).json({ message: 'Server error.' });
+    }
+});
+
 module.exports = router;
