@@ -28,6 +28,7 @@ app.get('/api/health', (req, res) => {
  app.use('/api/reports', require('./routes/reports.routes'));
  app.use('/api/users',     require('./routes/users.routes'));
  app.use('/api/admin',     require('./routes/admin.routes'));
+ app.use('/api/web-orders', require('./routes/webOrders.routes'));
  app.use('/uploads', express.static('../frontend/uploads'));
 const PORT = process.env.PORT || 4000;
 if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {

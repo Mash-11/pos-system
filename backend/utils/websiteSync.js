@@ -1,12 +1,18 @@
 const https = require('https');
 
 /**
- * Synchronizes a product's stock level to the website.
- * @param {string} productName - Name of the product (must match website).
- * @param {number} stock - New stock quantity.
+ * Synchronizes a full product to the website.
+ * @param {Object} product - The product data to sync.
  */
-function syncStockToWebsite(productName, stock) {
-    const data = JSON.stringify({ productName, stock });
+function syncProductToWebsite(product) {
+    const payload = {
+        productName: product.product_name,
+        stock: product.quantity,
+        price: product.price,
+        category: product.category,
+        imageBase64: product.imageBase64 // optional
+    };
+    const data = JSON.stringify(payload);
 
     const options = {
         hostname: 'www.roninchopsticks.com',
@@ -24,19 +30,62 @@ function syncStockToWebsite(productName, stock) {
         res.on('data', (chunk) => { responseData += chunk; });
         res.on('end', () => {
             if (res.statusCode === 200) {
-                console.log(`[SYNC] Website Sync: "${productName}" updated to ${stock}`);
+                console.log(`[SYNC] Website Sync: "${payload.productName}" updated fully.`);
             } else {
-                console.warn(`[WARN] Website Sync Failed for "${productName}": ${responseData}`);
+                console.warn(`[WARN] Website Sync Failed for "${payload.productName}": ${responseData}`);
             }
         });
     });
 
     req.on('error', (error) => {
-        console.error(`[ERROR] Website Sync Error for "${productName}":`, error.message);
+        console.error(`[ERROR] Website Sync Error for "${payload.productName}":`, error.message);
     });
 
     req.write(data);
     req.end();
 }
 
-module.exports = { syncStockToWebsite };
+/**
+ * Synchronizes only the stock level of a product to the website.
+ * @param {string} productName - The name of the product.
+ * @param {number} stock - The new stock level.
+ */
+function syncStockToWebsite(productName, stock) {
+    const payload = {
+        productName: productName,
+        stock: stock
+    };
+    const data = JSON.stringify(payload);
+
+    const options = {
+        hostname: 'www.roninchopsticks.com',
+        port: 443,
+        path: '/api/inventory-sync',
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': data.length
+        }
+    };
+
+    const req = https.request(options, (res) => {
+        let responseData = '';
+        res.on('data', (chunk) => { responseData += chunk; });
+        res.on('end', () => {
+            if (res.statusCode === 200) {
+                console.log(`[SYNC] Stock Sync: "${productName}" updated to ${stock}.`);
+            } else {
+                console.warn(`[WARN] Stock Sync Failed for "${productName}": ${responseData}`);
+            }
+        });
+    });
+
+    req.on('error', (error) => {
+        console.error(`[ERROR] Stock Sync Error for "${productName}":`, error.message);
+    });
+
+    req.write(data);
+    req.end();
+}
+
+module.exports = { syncProductToWebsite, syncStockToWebsite };

@@ -53,6 +53,20 @@ router.post('/', upload.single('image'), async (req, res) => {
              VALUES (?, ?, ?, ?, ?, ?)`,
             [product_name, category, price, quantity || 0, barcode || null, image]
         );
+
+        // Sync with website
+        try {
+            const { syncProductToWebsite } = require('../utils/websiteSync');
+            let imageBase64 = null;
+            if (req.file) {
+                const fs = require('fs');
+                imageBase64 = `data:${req.file.mimetype};base64,` + fs.readFileSync(req.file.path, {encoding: 'base64'});
+            }
+            syncProductToWebsite({ product_name, category, price, quantity: quantity || 0, imageBase64 });
+        } catch(e) {
+            console.error('Initial sync error:', e);
+        }
+
         res.json({ product_id: result.insertId, message: 'Product added.' });
     } catch (err) {
         console.error(err);
@@ -65,12 +79,16 @@ router.put('/:id', upload.single('image'), async (req, res) => {
     const { product_name, category, price, quantity, barcode } = req.body;
     try {
         let query, params;
+        const fs = require('fs');
+        let imageBase64 = null;
+
         if (req.file) {
             const image = `/uploads/${req.file.filename}`;
             query  = `UPDATE Products SET product_name=?, category=?, price=?,
                       quantity=?, barcode=?, image=? WHERE product_id=?`;
             params = [product_name, category, price, quantity,
                       barcode || null, image, req.params.id];
+            imageBase64 = `data:${req.file.mimetype};base64,` + fs.readFileSync(req.file.path, {encoding: 'base64'});
         } else {
             query  = `UPDATE Products SET product_name=?, category=?, price=?,
                       quantity=?, barcode=? WHERE product_id=?`;
@@ -80,9 +98,9 @@ router.put('/:id', upload.single('image'), async (req, res) => {
         await db.query(query, params);
 
         // Sync with website
-        if (product_name && quantity !== undefined) {
-            const { syncStockToWebsite } = require('../utils/websiteSync');
-            syncStockToWebsite(product_name, quantity);
+        if (product_name && price) {
+            const { syncProductToWebsite } = require('../utils/websiteSync');
+            syncProductToWebsite({ product_name, category, price, quantity, imageBase64 });
         }
 
         res.json({ message: 'Product updated.' });

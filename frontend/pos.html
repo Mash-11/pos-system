@@ -1523,5 +1523,91 @@ loadProducts();
 updateTotals();
 </script>
 
+<!-- Bottom Navigation (Mobile) -->
+<div class="bottom-nav">
+    <div class="nav-item active">
+        <div class="nav-icon">🏠</div>
+        <span>POS</span>
+    </div>
+    <div class="nav-item" onclick="location.href='inventory.html'">
+        <div class="nav-icon">📦</div>
+        <span>Stock</span>
+    </div>
+    <div class="nav-item" onclick="location.href='web-orders.html'">
+        <div class="nav-icon">🌐</div>
+        <span>Web</span>
+    </div>
+    <div class="nav-item" onclick="location.href='dashboard.html'">
+        <div class="nav-icon">📊</div>
+        <span>Stats</span>
+    </div>
+</div>
+
+<style>
+/* Bottom Navigation Styles */
+.bottom-nav {
+    display: none;
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    right: 20px;
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    height: 70px;
+    border-radius: 25px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+    z-index: 1000;
+    justify-content: space-around;
+    align-items: center;
+    border: 1px solid rgba(255,255,255,0.2);
+    padding: 0 10px;
+}
+
+.dark-mode .bottom-nav {
+    background: rgba(20, 20, 20, 0.8);
+    border-color: rgba(255,255,255,0.05);
+}
+
+.nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: #888;
+    cursor: pointer;
+    transition: all 0.2s;
+    width: 60px;
+    height: 100%;
+}
+
+.nav-item.active {
+    color: var(--primary-color);
+}
+
+.nav-item.active .nav-icon {
+    transform: translateY(-2px);
+}
+
+.nav-icon {
+    font-size: 20px;
+    transition: transform 0.2s;
+}
+
+.nav-item span {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+@media (max-width: 768px) {
+    .bottom-nav {
+        display: flex;
+    }
+    .pos-left { padding-bottom: 100px; }
+}
+</style>
+
 </body>
 </html>
