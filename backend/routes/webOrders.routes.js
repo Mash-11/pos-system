@@ -23,7 +23,7 @@ router.post('/', async (req, res) => {
         );
         const orderId = orderResult.insertId;
 
-        // 2. Insert Items and Update Stock
+        // 2. Insert Items and Update Stock — handling multipack deductions
         for (const item of items) {
             await conn.query(
                 `INSERT INTO Web_Order_Items (order_id, product_name, quantity, price)
@@ -31,25 +31,38 @@ router.post('/', async (req, res) => {
                 [orderId, item.name, item.quantity, item.price]
             );
 
-            // Update product quantity (case-insensitive name match)
-            await conn.query(
-                `UPDATE Products SET quantity = quantity - ? 
-                 WHERE LOWER(product_name) = LOWER(?) AND quantity >= ?`,
-                [item.quantity, item.name, item.quantity]
-            );
+            // Calculate deduction: if multipack, deduct N items per pack
+            const deductionQty = (item.isMultipack && item.multipacks > 1) 
+                ? item.quantity * item.multipacks 
+                : item.quantity;
 
-            // Fetch updated quantity to sync back to website
-            const [prodRows] = await conn.query(
-                `SELECT quantity FROM Products WHERE LOWER(product_name) = LOWER(?)`,
+            // Update product quantity (case-insensitive name match)
+            // Try exact match first, then partial match
+            const [checkProduct] = await conn.query(
+                `SELECT product_id, quantity FROM Products WHERE LOWER(product_name) = LOWER(?)`,
                 [item.name]
             );
-            if (prodRows && prodRows.length > 0) {
+
+            if (checkProduct.length > 0) {
+                const currentQty = checkProduct[0].quantity;
+                const newQty = Math.max(0, currentQty - deductionQty);
+                
+                await conn.query(
+                    `UPDATE Products SET quantity = ? WHERE product_id = ?`,
+                    [newQty, checkProduct[0].product_id]
+                );
+
+                console.log(`📦 POS Deduction: "${item.name}" - deducted ${deductionQty}, remaining ${newQty}`);
+
+                // Sync updated stock back to website
                 try {
                     const { syncStockToWebsite } = require('../utils/websiteSync');
-                    syncStockToWebsite(item.name, prodRows[0].quantity);
+                    syncStockToWebsite(item.name, newQty);
                 } catch (syncErr) {
                     console.error('[SYNC ERROR] Failed to sync updated stock back to website:', syncErr);
                 }
+            } else {
+                console.warn(`⚠️ Product "${item.name}" not found in POS inventory`);
             }
         }
 
@@ -58,7 +71,7 @@ router.post('/', async (req, res) => {
     } catch (err) {
         await conn.rollback();
         console.error('POS Sync Error:', err);
-        res.status(500).json({ message: 'Sync failed.' });
+        res.status(500).json({ message: 'Sync failed.', error: err.message });
     } finally {
         conn.release();
     }

@@ -27,7 +27,12 @@ const upload = multer({
     }
 });
 
-// GET all products
+// Helper: Parse multipack quantity from product name (e.g., "2x Spicy" -> 2)
+function parseMultipackFromName(productName) {
+    const match = productName.match(/^(\d+)x\s/i);
+    return match ? parseInt(match[1]) : 1;
+}
+
 router.get('/', async (req, res) => {
     try {
         const [rows] = await db.query(
@@ -54,7 +59,7 @@ router.post('/', upload.single('image'), async (req, res) => {
             [product_name, category, price, quantity || 0, barcode || null, image]
         );
 
-        // Sync with website
+        // Sync with website — including multipack info from product name
         try {
             const { syncProductToWebsite } = require('../utils/websiteSync');
             let imageBase64 = null;
@@ -62,7 +67,19 @@ router.post('/', upload.single('image'), async (req, res) => {
                 const fs = require('fs');
                 imageBase64 = `data:${req.file.mimetype};base64,` + fs.readFileSync(req.file.path, {encoding: 'base64'});
             }
-            syncProductToWebsite({ product_name, category, price, quantity: quantity || 0, imageBase64 });
+            
+            // Parse multipack from product name (e.g., "2x Spicy Buldak" or "5x Pack")
+            const multipacks = parseMultipackFromName(product_name);
+            
+            syncProductToWebsite({ 
+                product_name, 
+                category, 
+                price, 
+                quantity: quantity || 0, 
+                imageBase64,
+                isMultipack: multipacks > 1,
+                multipacks: multipacks
+            });
         } catch(e) {
             console.error('Initial sync error:', e);
         }
@@ -97,10 +114,19 @@ router.put('/:id', upload.single('image'), async (req, res) => {
         }
         await db.query(query, params);
 
-        // Sync with website
+        // Sync with website — including multipack info
         if (product_name && price) {
             const { syncProductToWebsite } = require('../utils/websiteSync');
-            syncProductToWebsite({ product_name, category, price, quantity, imageBase64 });
+            const multipacks = parseMultipackFromName(product_name);
+            syncProductToWebsite({ 
+                product_name, 
+                category, 
+                price, 
+                quantity,
+                imageBase64,
+                isMultipack: multipacks > 1,
+                multipacks: multipacks
+            });
         }
 
         res.json({ message: 'Product updated.' });

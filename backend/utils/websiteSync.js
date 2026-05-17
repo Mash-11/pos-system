@@ -10,7 +10,9 @@ function syncProductToWebsite(product) {
         stock: product.quantity,
         price: product.price,
         category: product.category,
-        imageBase64: product.imageBase64 // optional
+        imageBase64: product.imageBase64, // optional
+        isMultipack: product.isMultipack || false,
+        multipacks: product.multipacks || 1
     };
     const data = JSON.stringify(payload);
 
@@ -30,7 +32,7 @@ function syncProductToWebsite(product) {
         res.on('data', (chunk) => { responseData += chunk; });
         res.on('end', () => {
             if (res.statusCode === 200) {
-                console.log(`[SYNC] Website Sync: "${payload.productName}" updated fully.`);
+                console.log(`[SYNC] Website Sync: "${payload.productName}" updated (stock=${payload.stock}, multipack=${payload.isMultipack ? payload.multipacks + 'x' : '1x'}).`);
             } else {
                 console.warn(`[WARN] Website Sync Failed for "${payload.productName}": ${responseData}`);
             }
@@ -44,7 +46,6 @@ function syncProductToWebsite(product) {
     req.write(data);
     req.end();
 }
-
 /**
  * Synchronizes only the stock level of a product to the website.
  * @param {string} productName - The name of the product.
