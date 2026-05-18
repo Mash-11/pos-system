@@ -4,16 +4,24 @@ const db      = require('../config/db');
 const multer  = require('multer');
 const path    = require('path');
 
-// Storage config
-const storage = multer.diskStorage({
-    destination: function(req, file, cb) {
-        cb(null, path.join(__dirname, '../../frontend/uploads/'));
-    },
-    filename: function(req, file, cb) {
-        const unique = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, unique + path.extname(file.originalname));
-    }
-});
+// Use memory storage for Vercel (no persistent disk)
+// Falls back to disk storage when running locally
+const isVercel = !!process.env.VERCEL;
+
+const storage = isVercel
+    ? multer.memoryStorage()
+    : multer.diskStorage({
+        destination: function(req, file, cb) {
+            const fs = require('fs');
+            const dir = path.join(__dirname, '../../frontend/uploads/');
+            if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+            cb(null, dir);
+        },
+        filename: function(req, file, cb) {
+            const unique = Date.now() + '-' + Math.round(Math.random() * 1E9);
+            cb(null, unique + path.extname(file.originalname));
+        }
+    });
 
 const upload = multer({
     storage,
@@ -27,10 +35,10 @@ const upload = multer({
     }
 });
 
-// Helper: Parse multipack quantity from product name (e.g., "2x Spicy" -> 2)
+
+// No longer used — multipack feature removed
 function parseMultipackFromName(productName) {
-    const match = productName.match(/^(\d+)x\s/i);
-    return match ? parseInt(match[1]) : 1;
+    return 1;
 }
 
 // GET all products — returns enriched fields for website consumption
@@ -39,16 +47,11 @@ router.get('/', async (req, res) => {
         const [rows] = await db.query(
             'SELECT * FROM Products ORDER BY product_name ASC'
         );
-        // Enrich each row with stock alias + multipack info
-        const enriched = rows.map(row => {
-            const multipacks = parseMultipackFromName(row.product_name);
-            return {
-                ...row,
-                stock: row.quantity,          // alias — website expects 'stock'
-                isMultipack: multipacks > 1,
-                multipacks: multipacks
-            };
-        });
+        // Return stock alias — website expects 'stock'
+        const enriched = rows.map(row => ({
+            ...row,
+            stock: row.quantity   // alias for website compatibility
+        }));
         res.json(enriched);
     } catch (err) {
         console.error(err);
@@ -74,7 +77,11 @@ router.post('/', upload.single('image'), async (req, res) => {
     if (!product_name || !price) {
         return res.status(400).json({ message: 'Name and price are required.' });
     }
-    const image = req.file ? `/uploads/${req.file.filename}` : null;
+    const image = req.file 
+        ? (isVercel 
+            ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
+            : `/uploads/${req.file.filename}`)
+        : null;
     try {
         const [result] = await db.query(
             `INSERT INTO Products (product_name, category, price, quantity, barcode, image)
@@ -82,13 +89,17 @@ router.post('/', upload.single('image'), async (req, res) => {
             [product_name, category, price, quantity || 0, barcode || null, image]
         );
 
-        // Sync with website — including multipack info from product name
+        // Sync with website
         try {
             const { syncProductToWebsite } = require('../utils/websiteSync');
             let imageBase64 = null;
             if (req.file) {
-                const fs = require('fs');
-                imageBase64 = `data:${req.file.mimetype};base64,` + fs.readFileSync(req.file.path, {encoding: 'base64'});
+                if (isVercel) {
+                    imageBase64 = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
+                } else {
+                    const fs = require('fs');
+                    imageBase64 = `data:${req.file.mimetype};base64,` + fs.readFileSync(req.file.path, {encoding: 'base64'});
+                }
             }
             
             syncProductToWebsite({ 
@@ -118,12 +129,16 @@ router.put('/:id', upload.single('image'), async (req, res) => {
         let imageBase64 = null;
 
         if (req.file) {
-            const image = `/uploads/${req.file.filename}`;
+            const image = isVercel
+                ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
+                : `/uploads/${req.file.filename}`;
             query  = `UPDATE Products SET product_name=?, category=?, price=?,
                       quantity=?, barcode=?, image=? WHERE product_id=?`;
             params = [product_name, category, price, quantity,
                       barcode || null, image, req.params.id];
-            imageBase64 = `data:${req.file.mimetype};base64,` + fs.readFileSync(req.file.path, {encoding: 'base64'});
+            imageBase64 = isVercel
+                ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
+                : `data:${req.file.mimetype};base64,` + require('fs').readFileSync(req.file.path, {encoding: 'base64'});
         } else {
             query  = `UPDATE Products SET product_name=?, category=?, price=?,
                       quantity=?, barcode=? WHERE product_id=?`;
