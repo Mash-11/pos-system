@@ -5,7 +5,7 @@ const db      = require('../config/db');
 // POST /api/web-orders
 // Call this from website backend when order is confirmed
 router.post('/', async (req, res) => {
-    const { website_order_id, customer, items, total } = req.body;
+    const { website_order_id, customer, items, total, paymentStatus } = req.body;
     
     if (!website_order_id || !items || !items.length) {
         return res.status(400).json({ message: 'Order data missing.' });
@@ -33,44 +33,48 @@ router.post('/', async (req, res) => {
 
             const deductionQty = item.quantity;
 
-            // Update product quantity — exact match first, then LIKE partial match
-            let [checkProduct] = await conn.query(
-                `SELECT product_id, product_name, quantity FROM Products WHERE LOWER(product_name) = LOWER(?)`,
-                [item.name]
-            );
-
-            // Fallback: strip pack suffix and try partial match
-            if (!checkProduct.length) {
-                const baseName = item.name.replace(/\s*\(\d+-?pack\)/i, '').trim();
-                [checkProduct] = await conn.query(
-                    `SELECT product_id, product_name, quantity FROM Products
-                     WHERE LOWER(product_name) = LOWER(?)
-                        OR LOWER(product_name) LIKE LOWER(CONCAT('%', ?, '%'))
-                     LIMIT 1`,
-                    [baseName, baseName]
-                );
-            }
-
-            if (checkProduct.length > 0) {
-                const currentQty = checkProduct[0].quantity;
-                const newQty = Math.max(0, currentQty - deductionQty);
-                
-                await conn.query(
-                    `UPDATE Products SET quantity = ? WHERE product_id = ?`,
-                    [newQty, checkProduct[0].product_id]
+            if (paymentStatus === 'paid') {
+                // Update product quantity — exact match first, then LIKE partial match
+                let [checkProduct] = await conn.query(
+                    `SELECT product_id, product_name, quantity FROM Products WHERE LOWER(product_name) = LOWER(?)`,
+                    [item.name]
                 );
 
-                console.log(`📦 POS Deduction: "${item.name}" - deducted ${deductionQty}, remaining ${newQty}`);
+                // Fallback: strip pack suffix and try partial match
+                if (!checkProduct.length) {
+                    const baseName = item.name.replace(/\s*\(\d+-?pack\)/i, '').trim();
+                    [checkProduct] = await conn.query(
+                        `SELECT product_id, product_name, quantity FROM Products
+                         WHERE LOWER(product_name) = LOWER(?)
+                            OR LOWER(product_name) LIKE LOWER(CONCAT('%', ?, '%'))
+                         LIMIT 1`,
+                        [baseName, baseName]
+                    );
+                }
 
-                // Sync updated stock back to website
-                try {
-                    const { syncStockToWebsite } = require('../utils/websiteSync');
-                    syncStockToWebsite(item.name, newQty);
-                } catch (syncErr) {
-                    console.error('[SYNC ERROR] Failed to sync updated stock back to website:', syncErr);
+                if (checkProduct.length > 0) {
+                    const currentQty = checkProduct[0].quantity;
+                    const newQty = Math.max(0, currentQty - deductionQty);
+                    
+                    await conn.query(
+                        `UPDATE Products SET quantity = ? WHERE product_id = ?`,
+                        [newQty, checkProduct[0].product_id]
+                    );
+
+                    console.log(`📦 POS Deduction: "${item.name}" - deducted ${deductionQty}, remaining ${newQty}`);
+
+                    // Sync updated stock back to website
+                    try {
+                        const { syncStockToWebsite } = require('../utils/websiteSync');
+                        syncStockToWebsite(item.name, newQty);
+                    } catch (syncErr) {
+                        console.error('[SYNC ERROR] Failed to sync updated stock back to website:', syncErr);
+                    }
+                } else {
+                    console.warn(`⚠️ Product "${item.name}" not found in POS inventory`);
                 }
             } else {
-                console.warn(`⚠️ Product "${item.name}" not found in POS inventory`);
+                console.log(`⏳ Web Order Pending Payment: "${item.name}" - POS stock deduction skipped.`);
             }
         }
 
