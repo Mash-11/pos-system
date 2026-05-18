@@ -3,9 +3,24 @@ const router = express.Router();
 const db = require('../config/db');
 const multer = require('multer');
 const path = require('path');
+const { Readable } = require('stream');
+const cloudinary = require('cloudinary').v2;
 
 const isVercel = !!process.env.VERCEL;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const CLOUDINARY_READY = !!(
+    process.env.CLOUDINARY_CLOUD_NAME &&
+    process.env.CLOUDINARY_API_KEY &&
+    process.env.CLOUDINARY_API_SECRET
+);
+
+if (CLOUDINARY_READY) {
+    cloudinary.config({
+        cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+        api_key: process.env.CLOUDINARY_API_KEY,
+        api_secret: process.env.CLOUDINARY_API_SECRET
+    });
+}
 
 const storage = isVercel
     ? multer.memoryStorage()
@@ -70,6 +85,54 @@ function imageFromUpload(file) {
         : `/uploads/${file.filename}`;
 }
 
+function uploadBufferToCloudinary(file) {
+    return new Promise((resolve, reject) => {
+        const uploadStream = cloudinary.uploader.upload_stream(
+            {
+                folder: 'ronin_pos_products',
+                resource_type: 'image'
+            },
+            (error, result) => {
+                if (error) return reject(error);
+                resolve(result.secure_url);
+            }
+        );
+
+        Readable.from(file.buffer).pipe(uploadStream);
+    });
+}
+
+async function uploadFileToCloudinary(file) {
+    if (!file || !CLOUDINARY_READY) return null;
+
+    if (file.buffer) {
+        return uploadBufferToCloudinary(file);
+    }
+
+    if (file.path) {
+        const result = await cloudinary.uploader.upload(file.path, {
+            folder: 'ronin_pos_products',
+            resource_type: 'image'
+        });
+        return result.secure_url;
+    }
+
+    return null;
+}
+
+async function imageUrlFromUpload(file) {
+    if (!file) return null;
+
+    try {
+        const cloudinaryUrl = await uploadFileToCloudinary(file);
+        if (cloudinaryUrl) return cloudinaryUrl;
+    } catch (err) {
+        console.error('[CLOUDINARY PRODUCT UPLOAD]', err.message);
+    }
+
+    return imageFromUpload(file);
+}
+
 function imageBase64FromUpload(file) {
     if (!file) return null;
     if (isVercel) {
@@ -78,6 +141,14 @@ function imageBase64FromUpload(file) {
 
     const fs = require('fs');
     return `data:${file.mimetype};base64,${fs.readFileSync(file.path, { encoding: 'base64' })}`;
+}
+
+function imageValueForWebsite(file, savedImage) {
+    if (!file) return null;
+    if (savedImage && (savedImage.startsWith('http') || savedImage.startsWith('data:'))) {
+        return savedImage;
+    }
+    return imageBase64FromUpload(file);
 }
 
 function isImageStorageError(err) {
@@ -227,7 +298,7 @@ router.post('/', uploadProductImage, async (req, res) => {
         return res.status(400).json({ message: 'Name and price are required.' });
     }
 
-    const image = imageFromUpload(req.file);
+    const image = await imageUrlFromUpload(req.file);
     const product = {
         product_name,
         category: category || null,
@@ -239,7 +310,7 @@ router.post('/', uploadProductImage, async (req, res) => {
 
     try {
         let result;
-        let imageBase64 = imageBase64FromUpload(req.file);
+        let imageForWebsite = imageValueForWebsite(req.file, product.image);
         let warning = null;
 
         try {
@@ -252,7 +323,7 @@ router.post('/', uploadProductImage, async (req, res) => {
             if (!product.image || !isImageStorageError(err)) throw err;
 
             product.image = null;
-            imageBase64 = null;
+            imageForWebsite = null;
             warning = 'Product was added, but the selected image was too large to store.';
             [result] = await db.query(
                 `INSERT INTO Products (product_name, category, price, quantity, barcode, image)
@@ -261,7 +332,7 @@ router.post('/', uploadProductImage, async (req, res) => {
             );
         }
 
-        syncToWebsite(product, imageBase64);
+        syncToWebsite(product, imageForWebsite);
         res.json({ product_id: result.insertId, message: 'Product added.', warning });
     } catch (err) {
         console.error('[PRODUCTS POST /]', err);
@@ -274,8 +345,8 @@ router.put('/:id', uploadProductImage, async (req, res) => {
     const { product_name, category, price, quantity, barcode } = req.body;
 
     try {
-        const image = imageFromUpload(req.file);
-        let imageBase64 = imageBase64FromUpload(req.file);
+        const image = await imageUrlFromUpload(req.file);
+        let imageForWebsite = imageValueForWebsite(req.file, image);
         let warning = null;
         const product = {
             product_name,
@@ -298,7 +369,7 @@ router.put('/:id', uploadProductImage, async (req, res) => {
                 if (!isImageStorageError(err)) throw err;
 
                 product.image = null;
-                imageBase64 = null;
+                imageForWebsite = null;
                 warning = 'Product was updated, but the selected image was too large to store.';
                 await db.query(
                     `UPDATE Products
@@ -317,7 +388,7 @@ router.put('/:id', uploadProductImage, async (req, res) => {
         }
 
         if (product_name && price) {
-            syncToWebsite(product, imageBase64);
+            syncToWebsite(product, imageForWebsite);
         }
 
         res.json({ message: 'Product updated.', warning });
