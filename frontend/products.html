@@ -265,7 +265,7 @@
 
         <div class="modal-footer">
             <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
-            <button class="btn btn-primary" onclick="saveProduct()">Save Product</button>
+            <button class="btn btn-primary" id="saveProductBtn" onclick="saveProduct()">Save Product</button>
         </div>
     </div>
 </div>
@@ -473,6 +473,71 @@ function closeModal() {
     document.getElementById('productModal').classList.remove('open');
 }
 
+function showModalError(message) {
+    const err = document.getElementById('modalError');
+    err.textContent = message;
+    err.classList.add('show');
+}
+
+function readFileAsDataURL(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => resolve(e.target.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+}
+
+function loadImageFromDataURL(dataURL) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = dataURL;
+    });
+}
+
+async function prepareImageForUpload(file) {
+    if (!file || !file.type.startsWith('image/')) return file;
+    if (file.type === 'image/gif') return file;
+
+    const maxDimension = 1200;
+    const targetBytes = 1200 * 1024;
+    const shouldCompress = file.size > targetBytes || file.type === 'image/png';
+    if (!shouldCompress) return file;
+
+    const dataURL = await readFileAsDataURL(file);
+    const img = await loadImageFromDataURL(dataURL);
+    const scale = Math.min(1, maxDimension / img.width, maxDimension / img.height);
+    const width = Math.max(1, Math.round(img.width * scale));
+    const height = Math.max(1, Math.round(img.height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
+    if (!blob || blob.size >= file.size) return file;
+
+    const baseName = file.name.replace(/\.[^.]+$/, '');
+    return new File([blob], `${baseName}.webp`, {
+        type: 'image/webp',
+        lastModified: Date.now()
+    });
+}
+
+async function readErrorMessage(res) {
+    try {
+        const data = await res.json();
+        return data.message || 'Failed to save product.';
+    } catch {
+        return `Failed to save product (${res.status}).`;
+    }
+}
+
 async function saveProduct() {
     const name      = document.getElementById('pName').value.trim();
     const category  = document.getElementById('pCategory').value.trim();
@@ -482,11 +547,13 @@ async function saveProduct() {
     const imageFile = document.getElementById('pImage').files[0];
 
     if (!name || !price) {
-        const err = document.getElementById('modalError');
-        err.textContent = 'Product name and price are required.';
-        err.classList.add('show');
+        showModalError('Product name and price are required.');
         return;
     }
+
+    const saveBtn = document.getElementById('saveProductBtn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
 
     const formData = new FormData();
     formData.append('product_name', name);
@@ -494,9 +561,11 @@ async function saveProduct() {
     formData.append('price',        price);
     formData.append('quantity',     quantity);
     formData.append('barcode',      barcode);
-    if (imageFile) formData.append('image', imageFile);
 
     try {
+        const uploadImage = imageFile ? await prepareImageForUpload(imageFile) : null;
+        if (uploadImage) formData.append('image', uploadImage);
+
         const url    = editingId ? `${API}/products/${editingId}` : `${API}/products`;
         const method = editingId ? 'PUT' : 'POST';
 
@@ -507,18 +576,19 @@ async function saveProduct() {
         });
 
         if (res.ok) {
+            const data = await res.json().catch(() => ({}));
             closeModal();
             loadProducts();
+            if (data.warning) alert(data.warning);
         } else {
-            const data = await res.json();
-            const err  = document.getElementById('modalError');
-            err.textContent = data.message || 'Failed to save product.';
-            err.classList.add('show');
+            showModalError(await readErrorMessage(res));
         }
-    } catch {
-        const err = document.getElementById('modalError');
-        err.textContent = 'Server error. Please try again.';
-        err.classList.add('show');
+    } catch (err) {
+        console.error(err);
+        showModalError('Could not save product. Please try a smaller image or try again.');
+    } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Product';
     }
 }
 

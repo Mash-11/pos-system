@@ -32,7 +32,7 @@ async function run() {
         CREATE TABLE IF NOT EXISTS Web_Order_Items (
             item_id INT AUTO_INCREMENT PRIMARY KEY,
             order_id INT NOT NULL,
-            product_name VARCHAR(150) NOT NULL,
+            product_name VARCHAR(255) NOT NULL,
             quantity INT NOT NULL,
             price DECIMAL(10,2) NOT NULL,
             FOREIGN KEY (order_id) REFERENCES Web_Orders(order_id)

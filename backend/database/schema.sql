@@ -12,7 +12,7 @@ CREATE TABLE Users (
 -- 2. Products
 CREATE TABLE Products (
     product_id INT AUTO_INCREMENT PRIMARY KEY,
-    product_name VARCHAR(150) NOT NULL,
+    product_name VARCHAR(255) NOT NULL,
     category VARCHAR(100),
     price DECIMAL(10,2) NOT NULL,
     quantity INT DEFAULT 0,

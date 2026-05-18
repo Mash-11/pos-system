@@ -5,6 +5,7 @@ const multer = require('multer');
 const path = require('path');
 
 const isVercel = !!process.env.VERCEL;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 const storage = isVercel
     ? multer.memoryStorage()
@@ -23,7 +24,7 @@ const storage = isVercel
 
 const upload = multer({
     storage,
-    limits: { fileSize: 5 * 1024 * 1024 },
+    limits: { fileSize: MAX_IMAGE_BYTES },
     fileFilter: function(req, file, cb) {
         const allowed = /jpeg|jpg|png|gif|webp/;
         const ext = allowed.test(path.extname(file.originalname).toLowerCase());
@@ -32,6 +33,25 @@ const upload = multer({
         cb(new Error('Images only!'));
     }
 });
+
+function uploadProductImage(req, res, next) {
+    upload.single('image')(req, res, (err) => {
+        if (!err) return next();
+
+        if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+            return res.status(400).json({
+                message: 'Product image is too large. Please use an image under 4 MB.'
+            });
+        }
+
+        if (err.message === 'Images only!') {
+            return res.status(400).json({ message: 'Product image must be a JPG, PNG, GIF, or WebP file.' });
+        }
+
+        console.error('[PRODUCT IMAGE UPLOAD]', err);
+        res.status(500).json({ message: 'Could not upload product image.' });
+    });
+}
 
 function syncAllowed(req) {
     const secret = process.env.POS_SYNC_SECRET;
@@ -58,6 +78,22 @@ function imageBase64FromUpload(file) {
 
     const fs = require('fs');
     return `data:${file.mimetype};base64,${fs.readFileSync(file.path, { encoding: 'base64' })}`;
+}
+
+function isImageStorageError(err) {
+    const message = err && err.message ? err.message : '';
+    return err && (
+        err.code === 'ER_DATA_TOO_LONG' ||
+        err.code === 'ER_NET_PACKET_TOO_LARGE' ||
+        /Data too long.*image|max_allowed_packet|packet/i.test(message)
+    );
+}
+
+function productSaveErrorMessage(err) {
+    if (err && err.code === 'ER_DUP_ENTRY') {
+        return 'A product with that barcode or website ID already exists.';
+    }
+    return 'Server error while saving product.';
 }
 
 async function syncToWebsite(product, imageBase64 = null) {
@@ -185,7 +221,7 @@ router.post('/sync-from-website', async (req, res) => {
 });
 
 // POST add product with image
-router.post('/', upload.single('image'), async (req, res) => {
+router.post('/', uploadProductImage, async (req, res) => {
     const { product_name, category, price, quantity, barcode } = req.body;
     if (!product_name || !price) {
         return res.status(400).json({ message: 'Name and price are required.' });
@@ -202,26 +238,45 @@ router.post('/', upload.single('image'), async (req, res) => {
     };
 
     try {
-        const [result] = await db.query(
-            `INSERT INTO Products (product_name, category, price, quantity, barcode, image)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-            [product.product_name, product.category, product.price, product.quantity, product.barcode, product.image]
-        );
+        let result;
+        let imageBase64 = imageBase64FromUpload(req.file);
+        let warning = null;
 
-        syncToWebsite(product, imageBase64FromUpload(req.file));
-        res.json({ product_id: result.insertId, message: 'Product added.' });
+        try {
+            [result] = await db.query(
+                `INSERT INTO Products (product_name, category, price, quantity, barcode, image)
+                 VALUES (?, ?, ?, ?, ?, ?)`,
+                [product.product_name, product.category, product.price, product.quantity, product.barcode, product.image]
+            );
+        } catch (err) {
+            if (!product.image || !isImageStorageError(err)) throw err;
+
+            product.image = null;
+            imageBase64 = null;
+            warning = 'Product was added, but the selected image was too large to store.';
+            [result] = await db.query(
+                `INSERT INTO Products (product_name, category, price, quantity, barcode, image)
+                 VALUES (?, ?, ?, ?, ?, ?)`,
+                [product.product_name, product.category, product.price, product.quantity, product.barcode, product.image]
+            );
+        }
+
+        syncToWebsite(product, imageBase64);
+        res.json({ product_id: result.insertId, message: 'Product added.', warning });
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Server error.' });
+        console.error('[PRODUCTS POST /]', err);
+        res.status(err.code === 'ER_DUP_ENTRY' ? 400 : 500).json({ message: productSaveErrorMessage(err) });
     }
 });
 
 // PUT update product with image
-router.put('/:id', upload.single('image'), async (req, res) => {
+router.put('/:id', uploadProductImage, async (req, res) => {
     const { product_name, category, price, quantity, barcode } = req.body;
 
     try {
         const image = imageFromUpload(req.file);
+        let imageBase64 = imageBase64FromUpload(req.file);
+        let warning = null;
         const product = {
             product_name,
             category: category || null,
@@ -232,12 +287,26 @@ router.put('/:id', upload.single('image'), async (req, res) => {
         };
 
         if (req.file) {
-            await db.query(
-                `UPDATE Products
-                 SET product_name = ?, category = ?, price = ?, quantity = ?, barcode = ?, image = ?
-                 WHERE product_id = ?`,
-                [product.product_name, product.category, product.price, product.quantity, product.barcode, product.image, req.params.id]
-            );
+            try {
+                await db.query(
+                    `UPDATE Products
+                     SET product_name = ?, category = ?, price = ?, quantity = ?, barcode = ?, image = ?
+                     WHERE product_id = ?`,
+                    [product.product_name, product.category, product.price, product.quantity, product.barcode, product.image, req.params.id]
+                );
+            } catch (err) {
+                if (!isImageStorageError(err)) throw err;
+
+                product.image = null;
+                imageBase64 = null;
+                warning = 'Product was updated, but the selected image was too large to store.';
+                await db.query(
+                    `UPDATE Products
+                     SET product_name = ?, category = ?, price = ?, quantity = ?, barcode = ?
+                     WHERE product_id = ?`,
+                    [product.product_name, product.category, product.price, product.quantity, product.barcode, req.params.id]
+                );
+            }
         } else {
             await db.query(
                 `UPDATE Products
@@ -248,13 +317,13 @@ router.put('/:id', upload.single('image'), async (req, res) => {
         }
 
         if (product_name && price) {
-            syncToWebsite(product, imageBase64FromUpload(req.file));
+            syncToWebsite(product, imageBase64);
         }
 
-        res.json({ message: 'Product updated.' });
+        res.json({ message: 'Product updated.', warning });
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Server error.' });
+        console.error('[PRODUCTS PUT /:id]', err);
+        res.status(err.code === 'ER_DUP_ENTRY' ? 400 : 500).json({ message: productSaveErrorMessage(err) });
     }
 });
 

@@ -21,6 +21,8 @@ async function runMigration(sql, ignoredCodes = []) {
 
 async function ensureRuntimeSchema() {
     await runMigration('ALTER TABLE Products ADD COLUMN image LONGTEXT NULL', ['ER_DUP_FIELDNAME']);
+    await runMigration('ALTER TABLE Products MODIFY COLUMN image LONGTEXT NULL', ['ER_BAD_FIELD_ERROR']);
+    await runMigration('ALTER TABLE Products MODIFY COLUMN product_name VARCHAR(255) NOT NULL', ['ER_BAD_FIELD_ERROR']);
     await runMigration('ALTER TABLE Products ADD COLUMN website_product_id VARCHAR(100) NULL', ['ER_DUP_FIELDNAME']);
     await runMigration('CREATE UNIQUE INDEX idx_products_website_product_id ON Products (website_product_id)', ['ER_DUP_KEYNAME', 'ER_DUP_ENTRY']);
     await runMigration('ALTER TABLE Sales ADD COLUMN website_order_id VARCHAR(100) NULL', ['ER_DUP_FIELDNAME']);
@@ -41,13 +43,14 @@ async function ensureRuntimeSchema() {
     await runMigration(`CREATE TABLE IF NOT EXISTS Web_Order_Items (
         item_id INT AUTO_INCREMENT PRIMARY KEY,
         order_id INT NOT NULL,
-        product_name VARCHAR(150) NOT NULL,
+        product_name VARCHAR(255) NOT NULL,
         quantity INT NOT NULL,
         price DECIMAL(10,2) NOT NULL,
         FOREIGN KEY (order_id) REFERENCES Web_Orders(order_id)
     )`);
     await runMigration('ALTER TABLE Web_Orders ADD COLUMN customer_email VARCHAR(150) NULL', ['ER_DUP_FIELDNAME', 'ER_NO_SUCH_TABLE']);
     await runMigration('ALTER TABLE Web_Orders ADD COLUMN payment_ref VARCHAR(150) NULL', ['ER_DUP_FIELDNAME', 'ER_NO_SUCH_TABLE']);
+    await runMigration('ALTER TABLE Web_Order_Items MODIFY COLUMN product_name VARCHAR(255) NOT NULL', ['ER_BAD_FIELD_ERROR', 'ER_NO_SUCH_TABLE']);
 }
 
 const schemaReady = db.query('SELECT 1')
