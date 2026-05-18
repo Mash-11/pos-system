@@ -31,10 +31,7 @@ router.post('/', async (req, res) => {
                 [orderId, item.name, item.quantity, item.price]
             );
 
-            // Calculate deduction: if multipack, deduct N items per pack
-            const deductionQty = (item.isMultipack && item.multipacks > 1) 
-                ? item.quantity * item.multipacks 
-                : item.quantity;
+            const deductionQty = item.quantity;
 
             // Update product quantity — exact match first, then LIKE partial match
             let [checkProduct] = await conn.query(

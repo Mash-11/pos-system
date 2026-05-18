@@ -91,17 +91,12 @@ router.post('/', upload.single('image'), async (req, res) => {
                 imageBase64 = `data:${req.file.mimetype};base64,` + fs.readFileSync(req.file.path, {encoding: 'base64'});
             }
             
-            // Parse multipack from product name (e.g., "2x Spicy Buldak" or "5x Pack")
-            const multipacks = parseMultipackFromName(product_name);
-            
             syncProductToWebsite({ 
                 product_name, 
                 category, 
                 price, 
                 quantity: quantity || 0, 
-                imageBase64,
-                isMultipack: multipacks > 1,
-                multipacks: multipacks
+                imageBase64
             });
         } catch(e) {
             console.error('Initial sync error:', e);
@@ -140,15 +135,12 @@ router.put('/:id', upload.single('image'), async (req, res) => {
         // Sync with website — including multipack info
         if (product_name && price) {
             const { syncProductToWebsite } = require('../utils/websiteSync');
-            const multipacks = parseMultipackFromName(product_name);
             syncProductToWebsite({ 
                 product_name, 
                 category, 
                 price, 
                 quantity,
-                imageBase64,
-                isMultipack: multipacks > 1,
-                multipacks: multipacks
+                imageBase64
             });
         }
 
