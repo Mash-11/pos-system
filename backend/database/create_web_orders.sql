@@ -5,9 +5,11 @@ CREATE TABLE IF NOT EXISTS Web_Orders (
     website_order_id VARCHAR(100) NOT NULL UNIQUE,
     customer_name VARCHAR(150),
     customer_phone VARCHAR(50),
+    customer_email VARCHAR(150),
     customer_address TEXT,
     total_amount DECIMAL(10,2) NOT NULL,
     status VARCHAR(50) DEFAULT 'Pending',
+    payment_ref VARCHAR(150),
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 

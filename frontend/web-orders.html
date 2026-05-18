@@ -2,237 +2,27 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Web Orders — Ronin POS</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Orders - Ronin POS</title>
+    <meta http-equiv="refresh" content="0; url=dashboard.html">
     <link rel="stylesheet" href="css/style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        .web-orders-container {
-            padding: 24px;
-            max-width: 1200px;
-            margin: 0 auto;
-            padding-bottom: 100px; /* Space for nav */
-        }
-        .header-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 24px;
-        }
-        .orders-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-            gap: 20px;
-        }
-        .order-card {
-            background: white;
-            border-radius: 20px;
-            padding: 20px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
-            border: 1px solid rgba(0,0,0,0.05);
-            transition: transform 0.2s;
-        }
-        .dark-mode .order-card {
-            background: #1a1a1a;
-            border-color: rgba(255,255,255,0.05);
-            color: white;
-        }
-        .order-header {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 16px;
-            border-bottom: 1px solid rgba(0,0,0,0.05);
-            padding-bottom: 12px;
-        }
-        .dark-mode .order-header {
-            border-color: rgba(255,255,255,0.05);
-        }
-        .order-id {
-            font-weight: 800;
-            color: var(--primary-color);
-        }
-        .order-status {
-            font-size: 12px;
-            font-weight: 700;
-            text-transform: uppercase;
-            padding: 4px 10px;
-            border-radius: 20px;
-        }
-        .status-pending { background: rgba(255, 152, 0, 0.1); color: #ff9800; }
-        .status-accepted { background: rgba(76, 175, 80, 0.1); color: #4caf50; }
-        .status-rejected { background: rgba(244, 67, 54, 0.1); color: #f44336; }
-
-        .customer-info {
-            margin-bottom: 16px;
-        }
-        .customer-name {
-            font-weight: 700;
-            font-size: 16px;
-            margin-bottom: 4px;
-        }
-        .customer-phone {
-            font-size: 14px;
-            color: #666;
-        }
-        .dark-mode .customer-phone { color: #aaa; }
-
-        .order-items {
-            margin-bottom: 20px;
-            max-height: 150px;
-            overflow-y: auto;
-        }
-        .order-item {
-            display: flex;
-            justify-content: space-between;
-            font-size: 14px;
-            margin-bottom: 6px;
-        }
-        .order-total {
-            font-weight: 800;
-            font-size: 18px;
-            display: flex;
-            justify-content: space-between;
-            margin-top: 12px;
-            padding-top: 12px;
-            border-top: 1px dashed rgba(0,0,0,0.1);
-        }
-        .dark-mode .order-total { border-color: rgba(255,255,255,0.1); }
-
-        .order-actions {
-            display: flex;
-            gap: 10px;
-            margin-top: 20px;
-        }
-        .btn-action {
-            flex: 1;
-            padding: 12px;
-            border-radius: 12px;
-            font-weight: 700;
-            border: none;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        .btn-accept { background: var(--primary-color); color: white; }
-        .btn-reject { background: rgba(244, 67, 54, 0.1); color: #f44336; }
-        .btn-accept:hover { opacity: 0.9; transform: translateY(-2px); }
-
-        @media (max-width: 768px) {
-            .orders-grid { grid-template-columns: 1fr; }
-        }
-    </style>
 </head>
 <body>
-    <div class="web-orders-container">
-        <div class="header-row">
-            <h1>Web Orders</h1>
-            <div id="stats" style="font-weight: 600; color: #666;">Loading...</div>
-        </div>
-
-        <div id="ordersList" class="orders-grid">
-            <!-- Orders will be loaded here -->
-        </div>
+    <div class="layout">
+        <main class="main" style="margin-left:0;">
+            <div class="page-content" style="display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center;">
+                <div class="card" style="max-width:520px;">
+                    <h1 style="font-size:22px;margin-bottom:10px;">Web orders now sync automatically</h1>
+                    <p style="color:#666;line-height:1.7;margin-bottom:18px;">
+                        Paid website orders are recorded directly under Sales, Customers, Inventory, and Reports.
+                    </p>
+                    <a class="btn btn-primary" href="dashboard.html">Go to Dashboard</a>
+                </div>
+            </div>
+        </main>
     </div>
-
-    <!-- Bottom Nav -->
-    <div class="bottom-nav">
-        <div class="nav-item" onclick="location.href='pos.html'">
-            <div class="nav-icon">🏠</div>
-            <span>Home</span>
-        </div>
-        <div class="nav-item" onclick="location.href='inventory.html'">
-            <div class="nav-icon">📦</div>
-            <span>Stock</span>
-        </div>
-        <div class="nav-item active">
-            <div class="nav-icon">🌐</div>
-            <span>Web</span>
-        </div>
-        <div class="nav-item" onclick="location.href='dashboard.html'">
-            <div class="nav-icon">📊</div>
-            <span>Stats</span>
-        </div>
-    </div>
-
-    <script src="js/theme.js"></script>
     <script>
-        const API = '/api/web-orders';
-
-        async function loadOrders() {
-            try {
-                const res = await fetch(API);
-                const orders = await res.json();
-                const list = document.getElementById('ordersList');
-                const stats = document.getElementById('stats');
-
-                const pending = orders.filter(o => o.status === 'pending').length;
-                stats.textContent = `${pending} Pending / ${orders.length} Total`;
-
-                if (orders.length === 0) {
-                    list.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:100px; color:#888;">No web orders yet.</div>';
-                    return;
-                }
-
-                list.innerHTML = '';
-                for (const order of orders) {
-                    // Fetch items for each order
-                    const itemsRes = await fetch(`${API}/${order.order_id}/items`);
-                    const items = await itemsRes.json();
-
-                    const card = document.createElement('div');
-                    card.className = 'order-card';
-                    card.innerHTML = `
-                        <div class="order-header">
-                            <span class="order-id">#WEB-${order.website_order_id.slice(-6)}</span>
-                            <span class="order-status status-${order.status}">${order.status}</span>
-                        </div>
-                        <div class="customer-info">
-                            <div class="customer-name">${order.customer_name}</div>
-                            <div class="customer-phone">📞 ${order.customer_phone}</div>
-                            <div class="customer-address" style="font-size:12px; margin-top:4px; opacity:0.8;">📍 ${order.customer_address}</div>
-                        </div>
-                        <div class="order-items">
-                            ${items.map(item => `
-                                <div class="order-item">
-                                    <span>${item.quantity}x ${item.product_name}</span>
-                                    <span>GHS ${(item.price * item.quantity).toFixed(2)}</span>
-                                </div>
-                            `).join('')}
-                        </div>
-                        <div class="order-total">
-                            <span>Total</span>
-                            <span>GHS ${parseFloat(order.total_amount).toFixed(2)}</span>
-                        </div>
-                        ${order.status === 'pending' ? `
-                            <div class="order-actions">
-                                <button class="btn-action btn-reject" onclick="updateStatus(${order.order_id}, 'rejected')">Reject</button>
-                                <button class="btn-action btn-accept" onclick="updateStatus(${order.order_id}, 'accepted')">Accept Order</button>
-                            </div>
-                        ` : ''}
-                    `;
-                    list.appendChild(card);
-                }
-            } catch (err) {
-                console.error('Failed to load orders:', err);
-            }
-        }
-
-        async function updateStatus(id, status) {
-            if (!confirm(`Are you sure you want to mark this order as ${status}?`)) return;
-            try {
-                await fetch(`${API}/${id}/status`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ status })
-                });
-                loadOrders();
-            } catch (err) {
-                alert('Failed to update status.');
-            }
-        }
-
-        document.addEventListener('DOMContentLoaded', loadOrders);
-        // Refresh every 30 seconds
-        setInterval(loadOrders, 30000);
+        window.location.replace('dashboard.html');
     </script>
 </body>
 </html>

@@ -1,11 +1,9 @@
 const express = require('express');
-const router  = express.Router();
-const db      = require('../config/db');
-const multer  = require('multer');
-const path    = require('path');
+const router = express.Router();
+const db = require('../config/db');
+const multer = require('multer');
+const path = require('path');
 
-// Use memory storage for Vercel (no persistent disk)
-// Falls back to disk storage when running locally
 const isVercel = !!process.env.VERCEL;
 
 const storage = isVercel
@@ -28,29 +26,62 @@ const upload = multer({
     limits: { fileSize: 5 * 1024 * 1024 },
     fileFilter: function(req, file, cb) {
         const allowed = /jpeg|jpg|png|gif|webp/;
-        const ext     = allowed.test(path.extname(file.originalname).toLowerCase());
-        const mime    = allowed.test(file.mimetype);
+        const ext = allowed.test(path.extname(file.originalname).toLowerCase());
+        const mime = allowed.test(file.mimetype);
         if (ext && mime) return cb(null, true);
         cb(new Error('Images only!'));
     }
 });
 
-
-// No longer used — multipack feature removed
-function parseMultipackFromName(productName) {
-    return 1;
+function syncAllowed(req) {
+    const secret = process.env.POS_SYNC_SECRET;
+    return !secret || req.get('x-sync-secret') === secret;
 }
 
-// GET all products — returns enriched fields for website consumption
+function toNumber(value, fallback = 0) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function imageFromUpload(file) {
+    if (!file) return null;
+    return isVercel
+        ? `data:${file.mimetype};base64,${file.buffer.toString('base64')}`
+        : `/uploads/${file.filename}`;
+}
+
+function imageBase64FromUpload(file) {
+    if (!file) return null;
+    if (isVercel) {
+        return `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
+    }
+
+    const fs = require('fs');
+    return `data:${file.mimetype};base64,${fs.readFileSync(file.path, { encoding: 'base64' })}`;
+}
+
+async function syncToWebsite(product, imageBase64 = null) {
+    try {
+        const { syncProductToWebsite } = require('../utils/websiteSync');
+        syncProductToWebsite({
+            product_name: product.product_name,
+            category: product.category,
+            price: product.price,
+            quantity: product.quantity,
+            imageBase64
+        });
+    } catch (err) {
+        console.error('Website product sync error:', err.message);
+    }
+}
+
+// GET all products - returns enriched fields for website consumption.
 router.get('/', async (req, res) => {
     try {
-        const [rows] = await db.query(
-            'SELECT * FROM Products ORDER BY product_name ASC'
-        );
-        // Return stock alias — website expects 'stock'
+        const [rows] = await db.query('SELECT * FROM Products ORDER BY product_name ASC');
         const enriched = rows.map(row => ({
             ...row,
-            stock: row.quantity   // alias for website compatibility
+            stock: row.quantity
         }));
         res.json(enriched);
     } catch (err) {
@@ -59,7 +90,7 @@ router.get('/', async (req, res) => {
     }
 });
 
-// GET /products/stock — lightweight endpoint: [{name, stock}] for quick polling
+// GET /products/stock - lightweight endpoint: [{name, stock}]
 router.get('/stock', async (req, res) => {
     try {
         const [rows] = await db.query(
@@ -71,48 +102,113 @@ router.get('/stock', async (req, res) => {
     }
 });
 
+// POST /products/sync-from-website
+// Website admin owns product creation/details; POS owns quantity.
+router.post('/sync-from-website', async (req, res) => {
+    if (!syncAllowed(req)) {
+        return res.status(401).json({ message: 'Invalid sync secret.' });
+    }
+
+    const {
+        websiteProductId,
+        product_name,
+        category,
+        price,
+        image,
+        preserveQuantity = true
+    } = req.body;
+
+    if (!product_name || price === undefined || price === null) {
+        return res.status(400).json({ message: 'Product name and price are required.' });
+    }
+
+    try {
+        let existing = [];
+        if (websiteProductId) {
+            [existing] = await db.query(
+                'SELECT * FROM Products WHERE website_product_id = ? LIMIT 1',
+                [websiteProductId]
+            );
+        }
+
+        if (!existing.length) {
+            [existing] = await db.query(
+                'SELECT * FROM Products WHERE LOWER(product_name) = LOWER(?) LIMIT 1',
+                [product_name]
+            );
+        }
+
+        if (existing.length) {
+            const current = existing[0];
+            const nextQuantity = preserveQuantity ? current.quantity : 0;
+            await db.query(
+                `UPDATE Products
+                 SET website_product_id = COALESCE(?, website_product_id),
+                     product_name = ?,
+                     category = ?,
+                     price = ?,
+                     quantity = ?,
+                     image = COALESCE(?, image)
+                 WHERE product_id = ?`,
+                [
+                    websiteProductId || null,
+                    product_name,
+                    category || null,
+                    toNumber(price),
+                    nextQuantity,
+                    image || null,
+                    current.product_id
+                ]
+            );
+            return res.json({
+                message: 'Product synced to POS.',
+                product_id: current.product_id,
+                quantity: nextQuantity
+            });
+        }
+
+        const [result] = await db.query(
+            `INSERT INTO Products (website_product_id, product_name, category, price, quantity, barcode, image)
+             VALUES (?, ?, ?, ?, 0, NULL, ?)`,
+            [websiteProductId || null, product_name, category || null, toNumber(price), image || null]
+        );
+
+        res.json({
+            message: 'Product created in POS with zero stock.',
+            product_id: result.insertId,
+            quantity: 0
+        });
+    } catch (err) {
+        console.error('Website product sync failed:', err);
+        res.status(500).json({ message: 'Server error.' });
+    }
+});
+
 // POST add product with image
 router.post('/', upload.single('image'), async (req, res) => {
     const { product_name, category, price, quantity, barcode } = req.body;
     if (!product_name || !price) {
         return res.status(400).json({ message: 'Name and price are required.' });
     }
-    const image = req.file 
-        ? (isVercel 
-            ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
-            : `/uploads/${req.file.filename}`)
-        : null;
+
+    const image = imageFromUpload(req.file);
+    const product = {
+        product_name,
+        category: category || null,
+        price: toNumber(price),
+        quantity: Math.max(0, Math.floor(toNumber(quantity))),
+        barcode: barcode || null,
+        image
+    };
+
     try {
         const [result] = await db.query(
             `INSERT INTO Products (product_name, category, price, quantity, barcode, image)
              VALUES (?, ?, ?, ?, ?, ?)`,
-            [product_name, category, price, quantity || 0, barcode || null, image]
+            [product.product_name, product.category, product.price, product.quantity, product.barcode, product.image]
         );
 
-        // Sync with website
-        try {
-            const { syncProductToWebsite } = require('../utils/websiteSync');
-            let imageBase64 = null;
-            if (req.file) {
-                if (isVercel) {
-                    imageBase64 = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
-                } else {
-                    const fs = require('fs');
-                    imageBase64 = `data:${req.file.mimetype};base64,` + fs.readFileSync(req.file.path, {encoding: 'base64'});
-                }
-            }
-            
-            syncProductToWebsite({ 
-                product_name, 
-                category, 
-                price, 
-                quantity: quantity || 0, 
-                imageBase64
-            });
-        } catch(e) {
-            console.error('Initial sync error:', e);
-        }
-
+        syncToWebsite(product, imageBase64FromUpload(req.file));
         res.json({ product_id: result.insertId, message: 'Product added.' });
     } catch (err) {
         console.error(err);
@@ -123,40 +219,36 @@ router.post('/', upload.single('image'), async (req, res) => {
 // PUT update product with image
 router.put('/:id', upload.single('image'), async (req, res) => {
     const { product_name, category, price, quantity, barcode } = req.body;
+
     try {
-        let query, params;
-        const fs = require('fs');
-        let imageBase64 = null;
+        const image = imageFromUpload(req.file);
+        const product = {
+            product_name,
+            category: category || null,
+            price: toNumber(price),
+            quantity: Math.max(0, Math.floor(toNumber(quantity))),
+            barcode: barcode || null,
+            image
+        };
 
         if (req.file) {
-            const image = isVercel
-                ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
-                : `/uploads/${req.file.filename}`;
-            query  = `UPDATE Products SET product_name=?, category=?, price=?,
-                      quantity=?, barcode=?, image=? WHERE product_id=?`;
-            params = [product_name, category, price, quantity,
-                      barcode || null, image, req.params.id];
-            imageBase64 = isVercel
-                ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
-                : `data:${req.file.mimetype};base64,` + require('fs').readFileSync(req.file.path, {encoding: 'base64'});
+            await db.query(
+                `UPDATE Products
+                 SET product_name = ?, category = ?, price = ?, quantity = ?, barcode = ?, image = ?
+                 WHERE product_id = ?`,
+                [product.product_name, product.category, product.price, product.quantity, product.barcode, product.image, req.params.id]
+            );
         } else {
-            query  = `UPDATE Products SET product_name=?, category=?, price=?,
-                      quantity=?, barcode=? WHERE product_id=?`;
-            params = [product_name, category, price, quantity,
-                      barcode || null, req.params.id];
+            await db.query(
+                `UPDATE Products
+                 SET product_name = ?, category = ?, price = ?, quantity = ?, barcode = ?
+                 WHERE product_id = ?`,
+                [product.product_name, product.category, product.price, product.quantity, product.barcode, req.params.id]
+            );
         }
-        await db.query(query, params);
 
-        // Sync with website — including multipack info
         if (product_name && price) {
-            const { syncProductToWebsite } = require('../utils/websiteSync');
-            syncProductToWebsite({ 
-                product_name, 
-                category, 
-                price, 
-                quantity,
-                imageBase64
-            });
+            syncToWebsite(product, imageBase64FromUpload(req.file));
         }
 
         res.json({ message: 'Product updated.' });
@@ -166,7 +258,7 @@ router.put('/:id', upload.single('image'), async (req, res) => {
     }
 });
 
-// DELETE product — archive if has sales history
+// DELETE product - archive if it has sales history.
 router.delete('/:id', async (req, res) => {
     try {
         const [salesCheck] = await db.query(
@@ -176,8 +268,10 @@ router.delete('/:id', async (req, res) => {
 
         if (salesCheck[0].count > 0) {
             await db.query(
-                `UPDATE Products SET product_name = CONCAT('[ARCHIVED] ', product_name),
-                 quantity = 0 WHERE product_id = ? AND product_name NOT LIKE '[ARCHIVED]%'`,
+                `UPDATE Products
+                 SET product_name = CONCAT('[ARCHIVED] ', product_name),
+                     quantity = 0
+                 WHERE product_id = ? AND product_name NOT LIKE '[ARCHIVED]%'`,
                 [req.params.id]
             );
             res.json({ message: 'Product archived.', archived: true });

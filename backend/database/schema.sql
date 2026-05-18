@@ -16,7 +16,9 @@ CREATE TABLE Products (
     category VARCHAR(100),
     price DECIMAL(10,2) NOT NULL,
     quantity INT DEFAULT 0,
-    barcode VARCHAR(100) UNIQUE
+    barcode VARCHAR(100) UNIQUE,
+    image LONGTEXT,
+    website_product_id VARCHAR(100) UNIQUE
 );
 
 -- 3. Customers
@@ -37,6 +39,7 @@ CREATE TABLE Sales (
     customer_id INT,
     total_amount DECIMAL(10,2) NOT NULL,
     payment_method VARCHAR(50),
+    website_order_id VARCHAR(100) UNIQUE,
     FOREIGN KEY (user_id) REFERENCES Users(user_id),
     FOREIGN KEY (customer_id) REFERENCES Customers(customer_id)
 );
@@ -69,6 +72,7 @@ CREATE TABLE Payments (
     amount_paid DECIMAL(10,2) NOT NULL,
     change_given DECIMAL(10,2) DEFAULT 0,
     method VARCHAR(50),
+    reference VARCHAR(150),
     FOREIGN KEY (sale_id) REFERENCES Sales(sale_id)
 );
 

@@ -1,95 +1,260 @@
 const express = require('express');
-const router  = express.Router();
-const db      = require('../config/db');
+const router = express.Router();
+const db = require('../config/db');
+const { syncStockToWebsite } = require('../utils/websiteSync');
+
+function syncAllowed(req) {
+    const secret = process.env.POS_SYNC_SECRET;
+    return !secret || req.get('x-sync-secret') === secret;
+}
+
+function toMoney(value) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function toQuantity(value) {
+    const parsed = parseInt(value, 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+async function upsertCustomer(conn, customer = {}, total = 0) {
+    const name = customer.name || 'Website Customer';
+    const phone = customer.phone || null;
+    const email = customer.email || null;
+    const address = customer.address || null;
+    const points = Math.max(0, Math.floor(toMoney(total) / 10));
+
+    let rows = [];
+    if (phone || email) {
+        [rows] = await conn.query(
+            `SELECT customer_id FROM Customers
+             WHERE (? IS NOT NULL AND phone = ?)
+                OR (? IS NOT NULL AND email = ?)
+             LIMIT 1`,
+            [phone, phone, email, email]
+        );
+    }
+
+    if (rows.length) {
+        const customerId = rows[0].customer_id;
+        await conn.query(
+            `UPDATE Customers
+             SET name = ?,
+                 phone = COALESCE(?, phone),
+                 email = COALESCE(?, email),
+                 address = COALESCE(?, address),
+                 loyalty_points = loyalty_points + ?
+             WHERE customer_id = ?`,
+            [name, phone, email, address, points, customerId]
+        );
+        return customerId;
+    }
+
+    const [result] = await conn.query(
+        `INSERT INTO Customers (name, phone, email, address, loyalty_points)
+         VALUES (?, ?, ?, ?, ?)`,
+        [name, phone, email, address, points]
+    );
+    return result.insertId;
+}
+
+async function findProduct(conn, item) {
+    if (item.websiteProductId) {
+        const [byWebsiteId] = await conn.query(
+            'SELECT product_id, product_name, quantity FROM Products WHERE website_product_id = ? LIMIT 1',
+            [item.websiteProductId]
+        );
+        if (byWebsiteId.length) return byWebsiteId[0];
+    }
+
+    const [exact] = await conn.query(
+        'SELECT product_id, product_name, quantity FROM Products WHERE LOWER(product_name) = LOWER(?) LIMIT 1',
+        [item.name]
+    );
+    if (exact.length) return exact[0];
+
+    const baseName = String(item.name || '').replace(/\s*\(\d+-?pack\)/i, '').trim();
+    if (!baseName) return null;
+
+    const [partial] = await conn.query(
+        `SELECT product_id, product_name, quantity FROM Products
+         WHERE LOWER(product_name) = LOWER(?)
+            OR LOWER(product_name) LIKE LOWER(CONCAT('%', ?, '%'))
+         LIMIT 1`,
+        [baseName, baseName]
+    );
+    return partial[0] || null;
+}
+
+async function insertPayment(conn, saleId, total, paymentRef) {
+    try {
+        await conn.query(
+            `INSERT INTO Payments (sale_id, amount_paid, change_given, method, reference)
+             VALUES (?, ?, 0, 'web_paystack', ?)`,
+            [saleId, total, paymentRef || null]
+        );
+    } catch (err) {
+        if (err.code !== 'ER_BAD_FIELD_ERROR') throw err;
+        await conn.query(
+            `INSERT INTO Payments (sale_id, amount_paid, change_given, method)
+             VALUES (?, ?, 0, 'web_paystack')`,
+            [saleId, total]
+        );
+    }
+}
 
 // POST /api/web-orders
-// Call this from website backend when order is confirmed
+// Called by the website only after Paystack confirms the payment.
 router.post('/', async (req, res) => {
-    const { website_order_id, customer, items, total, paymentStatus } = req.body;
-    
-    if (!website_order_id || !items || !items.length) {
+    if (!syncAllowed(req)) {
+        return res.status(401).json({ message: 'Invalid sync secret.' });
+    }
+
+    const {
+        website_order_id,
+        customer = {},
+        items = [],
+        total,
+        paymentStatus,
+        paymentRef
+    } = req.body;
+
+    if (!website_order_id || !items.length) {
         return res.status(400).json({ message: 'Order data missing.' });
     }
 
+    if (paymentStatus !== 'paid') {
+        return res.status(202).json({ message: 'Unpaid web order ignored by POS stock.' });
+    }
+
     const conn = await db.getConnection();
+    const stockSync = [];
+
     try {
         await conn.beginTransaction();
 
-        // 1. Insert Order
-        const [orderResult] = await conn.query(
-            `INSERT INTO Web_Orders (website_order_id, customer_name, customer_phone, customer_address, total_amount)
-             VALUES (?, ?, ?, ?, ?)`,
-            [website_order_id, customer.name, customer.phone, customer.address, total]
+        const [existingWebOrders] = await conn.query(
+            'SELECT order_id FROM Web_Orders WHERE website_order_id = ? LIMIT 1',
+            [website_order_id]
         );
-        const orderId = orderResult.insertId;
+        if (existingWebOrders.length) {
+            await conn.rollback();
+            return res.json({
+                message: 'Web order already synced.',
+                pos_order_id: existingWebOrders[0].order_id,
+                duplicate: true
+            });
+        }
 
-        // 2. Insert Items and Update Stock — handling multipack deductions
+        const [existingSales] = await conn.query(
+            'SELECT sale_id FROM Sales WHERE website_order_id = ? LIMIT 1',
+            [website_order_id]
+        );
+        if (existingSales.length) {
+            await conn.rollback();
+            return res.json({
+                message: 'Sale already exists for this website order.',
+                sale_id: existingSales[0].sale_id,
+                duplicate: true
+            });
+        }
+
+        const orderTotal = toMoney(total);
+        const customerId = await upsertCustomer(conn, customer, orderTotal);
+
+        const [orderResult] = await conn.query(
+            `INSERT INTO Web_Orders
+                (website_order_id, customer_name, customer_phone, customer_email, customer_address, total_amount, status, payment_ref)
+             VALUES (?, ?, ?, ?, ?, ?, 'Confirmed', ?)`,
+            [
+                website_order_id,
+                customer.name || null,
+                customer.phone || null,
+                customer.email || null,
+                customer.address || null,
+                orderTotal,
+                paymentRef || null
+            ]
+        );
+        const posOrderId = orderResult.insertId;
+
+        const [saleResult] = await conn.query(
+            `INSERT INTO Sales (user_id, customer_id, total_amount, payment_method, website_order_id)
+             VALUES (NULL, ?, ?, 'web_paystack', ?)`,
+            [customerId, orderTotal, website_order_id]
+        );
+        const saleId = saleResult.insertId;
+
         for (const item of items) {
+            const quantity = toQuantity(item.quantity);
+            const price = toMoney(item.price);
+            if (!quantity) continue;
+
             await conn.query(
                 `INSERT INTO Web_Order_Items (order_id, product_name, quantity, price)
                  VALUES (?, ?, ?, ?)`,
-                [orderId, item.name, item.quantity, item.price]
+                [posOrderId, item.name, quantity, price]
             );
 
-            const deductionQty = item.quantity;
+            const product = await findProduct(conn, item);
+            if (!product) {
+                throw new Error(`Product "${item.name}" was not found in POS inventory.`);
+            }
 
-            if (paymentStatus === 'paid') {
-                // Update product quantity — exact match first, then LIKE partial match
-                let [checkProduct] = await conn.query(
-                    `SELECT product_id, product_name, quantity FROM Products WHERE LOWER(product_name) = LOWER(?)`,
-                    [item.name]
-                );
+            if (Number(product.quantity) < quantity) {
+                throw new Error(`Not enough POS stock for "${product.product_name}".`);
+            }
 
-                // Fallback: strip pack suffix and try partial match
-                if (!checkProduct.length) {
-                    const baseName = item.name.replace(/\s*\(\d+-?pack\)/i, '').trim();
-                    [checkProduct] = await conn.query(
-                        `SELECT product_id, product_name, quantity FROM Products
-                         WHERE LOWER(product_name) = LOWER(?)
-                            OR LOWER(product_name) LIKE LOWER(CONCAT('%', ?, '%'))
-                         LIMIT 1`,
-                        [baseName, baseName]
-                    );
-                }
+            await conn.query(
+                `INSERT INTO Sales_Items (sale_id, product_id, quantity, price)
+                 VALUES (?, ?, ?, ?)`,
+                [saleId, product.product_id, quantity, price]
+            );
 
-                if (checkProduct.length > 0) {
-                    const currentQty = checkProduct[0].quantity;
-                    const newQty = Math.max(0, currentQty - deductionQty);
-                    
-                    await conn.query(
-                        `UPDATE Products SET quantity = ? WHERE product_id = ?`,
-                        [newQty, checkProduct[0].product_id]
-                    );
+            await conn.query(
+                'UPDATE Products SET quantity = quantity - ? WHERE product_id = ?',
+                [quantity, product.product_id]
+            );
 
-                    console.log(`📦 POS Deduction: "${item.name}" - deducted ${deductionQty}, remaining ${newQty}`);
+            await conn.query(
+                `INSERT INTO Inventory (product_id, adjustment, reason)
+                 VALUES (?, ?, ?)`,
+                [product.product_id, -quantity, `Website order #${website_order_id}`]
+            );
 
-                    // Sync updated stock back to website
-                    try {
-                        const { syncStockToWebsite } = require('../utils/websiteSync');
-                        syncStockToWebsite(item.name, newQty);
-                    } catch (syncErr) {
-                        console.error('[SYNC ERROR] Failed to sync updated stock back to website:', syncErr);
-                    }
-                } else {
-                    console.warn(`⚠️ Product "${item.name}" not found in POS inventory`);
-                }
-            } else {
-                console.log(`⏳ Web Order Pending Payment: "${item.name}" - POS stock deduction skipped.`);
+            const [[updated]] = await conn.query(
+                'SELECT product_name, quantity FROM Products WHERE product_id = ?',
+                [product.product_id]
+            );
+            if (updated) {
+                stockSync.push({ name: updated.product_name, quantity: updated.quantity });
             }
         }
 
+        await insertPayment(conn, saleId, orderTotal, paymentRef);
+
         await conn.commit();
-        res.json({ message: 'Web order synced to POS.', pos_order_id: orderId });
+
+        for (const row of stockSync) {
+            syncStockToWebsite(row.name, row.quantity);
+        }
+
+        res.json({
+            message: 'Paid web order recorded as POS sale.',
+            pos_order_id: posOrderId,
+            sale_id: saleId
+        });
     } catch (err) {
         await conn.rollback();
-        console.error('POS Sync Error:', err);
+        console.error('POS web order sync error:', err);
         res.status(500).json({ message: 'Sync failed.', error: err.message });
     } finally {
         conn.release();
     }
 });
 
-// GET all web orders
+// Legacy read endpoints kept for debugging/admin audit.
 router.get('/', async (req, res) => {
     try {
         const [orders] = await db.query('SELECT * FROM Web_Orders ORDER BY created_at DESC');
@@ -99,7 +264,6 @@ router.get('/', async (req, res) => {
     }
 });
 
-// GET single order items
 router.get('/:id/items', async (req, res) => {
     try {
         const [items] = await db.query('SELECT * FROM Web_Order_Items WHERE order_id = ?', [req.params.id]);
@@ -109,7 +273,6 @@ router.get('/:id/items', async (req, res) => {
     }
 });
 
-// PUT update status
 router.put('/:id/status', async (req, res) => {
     const { status } = req.body;
     try {
