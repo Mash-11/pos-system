@@ -741,6 +741,12 @@
         .cart-close-mobile:active { background: #e0e0e0; }
         body.dark .cart-close-mobile { background: #333; color: #fff; }
 
+        #cashModal,
+        #receiptModal,
+        #scannerModal {
+            z-index: 11000;
+        }
+
         /* ── Mobile POS Overrides ── */
         @media (max-width: 768px) {
             .pos-layout { flex-direction: column; height: auto; min-height: 100vh; }
@@ -1085,9 +1091,10 @@
 <!-- Cash Input Modal -->
 <div class="modal-overlay" id="cashModal">
     <div class="modal" style="max-width:340px;">
+        <form id="cashPaymentForm" onsubmit="confirmCashPayment(event)">
         <div class="modal-header">
             <span class="modal-title">Cash Payment</span>
-            <button class="modal-close" onclick="closeCashModal()">×</button>
+            <button type="button" class="modal-close" onclick="closeCashModal()">×</button>
         </div>
         <p style="font-size:13px; color:#888; margin-bottom:16px;">
             Total amount due: <strong id="cashDue" style="color:#ff0000;"></strong>
@@ -1095,16 +1102,18 @@
         <div class="form-group">
             <label class="form-label">Amount Received (GHS)</label>
             <input type="number" id="cashReceived" class="form-control"
-                placeholder="0.00" oninput="calcChange()">
+                placeholder="0.00" inputmode="decimal" min="0" step="0.01"
+                autocomplete="off" oninput="calcChange()" required>
         </div>
         <div style="display:flex; justify-content:space-between;
             font-size:14px; font-weight:700; margin-bottom:20px;">
             <span>Change:</span>
             <span id="changeDisplay" style="color:#ff0000;">GHS 0.00</span>
         </div>
-        <button class="btn btn-primary btn-full" onclick="confirmCashPayment()">
+        <button type="submit" class="btn btn-primary btn-full" id="cashConfirmBtn">
             Confirm Payment
         </button>
+        </form>
     </div>
 </div>
 
@@ -1126,6 +1135,7 @@ let products       = [];
 let cart           = [];
 let selectedPayment = 'cash';
 let currentSaleId  = null;
+let saleInProgress = false;
 
 const API = '/api';
 const headers = () => ({
@@ -1319,10 +1329,12 @@ async function processCheckout() {
     const total    = subtotal - subtotal * (disc / 100);
 
     if (selectedPayment === 'cash') {
+        closeMobileCart();
         document.getElementById('cashDue').textContent = `GHS ${total.toFixed(2)}`;
         document.getElementById('cashReceived').value  = '';
         document.getElementById('changeDisplay').textContent = 'GHS 0.00';
         document.getElementById('cashModal').classList.add('open');
+        setTimeout(() => document.getElementById('cashReceived').focus(), 50);
         return;
     }
 
@@ -1371,11 +1383,15 @@ function closeCashModal() {
     document.getElementById('cashModal').classList.remove('open');
 }
 
-async function confirmCashPayment() {
+async function confirmCashPayment(event) {
+    if (event) event.preventDefault();
+    if (saleInProgress) return;
+
     const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
     const disc     = parseFloat(document.getElementById('discountInput').value) || 0;
     const total    = subtotal - subtotal * (disc / 100);
     const received = parseFloat(document.getElementById('cashReceived').value) || 0;
+    const btn      = document.getElementById('cashConfirmBtn');
 
     if (received < total) {
         alert('Amount received is less than total!');
@@ -1383,8 +1399,22 @@ async function confirmCashPayment() {
     }
 
     const change = received - total;
-    closeCashModal();
-    await completeSale(total, received, change, null);
+    saleInProgress = true;
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Processing...';
+    }
+
+    try {
+        closeCashModal();
+        await completeSale(total, received, change, null);
+    } finally {
+        saleInProgress = false;
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Confirm Payment';
+        }
+    }
 }
 
 
@@ -1429,6 +1459,7 @@ async function completeSale(total, amountPaid, change, paystackRef = null) {
 }
 
 function showReceipt(saleId, total, subtotal, disc, amountPaid, change) {
+    closeMobileCart();
     const discAmt = subtotal * (disc / 100);
     const now     = new Date();
 
