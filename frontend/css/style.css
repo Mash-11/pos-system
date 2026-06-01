@@ -135,6 +135,32 @@ body {
     flex-shrink: 0;
 }
 
+.sidebar .nav-item {
+    flex-direction: row;
+    justify-content: flex-start;
+    width: 100%;
+    height: auto;
+    min-height: 42px;
+}
+
+.sidebar-nav {
+    scrollbar-width: thin;
+    scrollbar-color: #444 transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+    width: 6px;
+}
+
+.sidebar-nav::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+    background: #444;
+    border-radius: 999px;
+}
+
 .sidebar-footer {
     padding: 16px 20px;
     border-top: 1px solid #333;

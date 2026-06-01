@@ -591,7 +591,7 @@ loadHistory();
     border-color: rgba(255,255,255,0.05);
 }
 
-.nav-item {
+.bottom-nav .nav-item {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -604,11 +604,11 @@ loadHistory();
     height: 100%;
 }
 
-.nav-item.active {
+.bottom-nav .nav-item.active {
     color: var(--primary-color);
 }
 
-.nav-item.active .nav-icon {
+.bottom-nav .nav-item.active .nav-icon {
     transform: translateY(-2px);
 }
 
@@ -617,7 +617,7 @@ loadHistory();
     transition: transform 0.2s;
 }
 
-.nav-item span {
+.bottom-nav .nav-item span {
     font-size: 10px;
     font-weight: 700;
     text-transform: uppercase;

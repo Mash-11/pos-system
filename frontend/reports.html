@@ -700,34 +700,36 @@ async function loadLowStock() {
     } catch { console.log('Could not load low stock.'); }
 }
 
-function exportCSV() {
+async function exportCSV() {
     const days  = document.getElementById('reportRange').value;
     const range = document.getElementById('reportRange').options[
         document.getElementById('reportRange').selectedIndex].text;
-    let csv = `RONIN CHOPSTICKS — REPORTS EXPORT\nPeriod: ${range}\nGenerated: ${new Date().toLocaleString()}\n\n`;
-    // Summary
-    csv += 'SUMMARY\n';
-    csv += `Total Revenue,${document.getElementById('totalRevenue').textContent}\n`;
-    csv += `Total Transactions,${document.getElementById('totalSales').textContent}\n`;
-    csv += `Avg Transaction,${document.getElementById('avgSale').textContent}\n`;
-    csv += `Items Sold,${document.getElementById('itemsSold').textContent}\n\n`;
-    // Top Products table
-    csv += 'TOP PRODUCTS\nRank,Product,Qty Sold,Revenue\n';
-    document.querySelectorAll('#topProductsTable tr').forEach(r => {
-        const cells = [...r.querySelectorAll('td')].map(c => `"${c.innerText.trim()}"`).join(',');
-        if (cells) csv += cells + '\n';
-    });
-    csv += '\nPAYMENT METHODS\nMethod,Transactions,Revenue,% of Revenue\n';
-    document.querySelectorAll('#paymentBreakdownTable tr').forEach(r => {
-        const cells = [...r.querySelectorAll('td')].map(c => `"${c.innerText.trim()}"`).join(',');
-        if (cells) csv += cells + '\n';
-    });
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href = url; a.download = `ronin-report-${new Date().toISOString().split('T')[0]}.csv`; a.click();
-    URL.revokeObjectURL(url);
-    showToast('✅ Report exported successfully!', 'success');
+    try {
+        showToast(`Preparing ${range} export...`, 'success');
+        const res = await fetch(`${API}/reports/export?days=${encodeURIComponent(days)}`, {
+            headers: headers()
+        });
+        if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            throw new Error(data.message || 'Export failed.');
+        }
+
+        const blob = await res.blob();
+        const url  = URL.createObjectURL(blob);
+        const a    = document.createElement('a');
+        const fallback = `ronin-pos-analytics-${new Date().toISOString().split('T')[0]}-${days}d.csv`;
+        const disposition = res.headers.get('Content-Disposition') || '';
+        const match = disposition.match(/filename="([^"]+)"/i);
+        a.href = url;
+        a.download = match ? match[1] : fallback;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Detailed analytics CSV exported.', 'success');
+    } catch (err) {
+        showToast(err.message || 'Could not export report.', 'error');
+    }
 }
 
 function showToast(message, type = 'success') {
