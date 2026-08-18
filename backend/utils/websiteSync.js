@@ -1,5 +1,14 @@
 const https = require('https');
 
+function syncHeaders(data) {
+    const headers = {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(data)
+    };
+    if (process.env.POS_SYNC_SECRET) headers['x-sync-secret'] = process.env.POS_SYNC_SECRET;
+    return headers;
+}
+
 /**
  * Synchronizes a full product to the website.
  * @param {Object} product - The product data to sync.
@@ -19,10 +28,7 @@ function syncProductToWebsite(product) {
         port: 443,
         path: '/api/inventory-sync',
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Content-Length': data.length
-        }
+        headers: syncHeaders(data)
     };
 
     const req = https.request(options, (res) => {
@@ -61,10 +67,7 @@ function syncStockToWebsite(productName, stock) {
         port: 443,
         path: '/api/inventory-sync',
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Content-Length': data.length
-        }
+        headers: syncHeaders(data)
     };
 
     const req = https.request(options, (res) => {

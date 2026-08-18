@@ -6,6 +6,12 @@ const path = require('path');
 const { Readable } = require('stream');
 const cloudinary = require('cloudinary').v2;
 
+function cachePublicInventory(res) {
+    // The website refreshes display stock separately and validates sales on the
+    // server. A small CDN cache prevents every visitor from waking a function.
+    res.set('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=120');
+}
+
 const isVercel = !!process.env.VERCEL;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const CLOUDINARY_READY = !!(
@@ -185,6 +191,7 @@ async function syncToWebsite(product, imageBase64 = null) {
 // GET all products - returns enriched fields for website consumption.
 router.get('/', async (req, res) => {
     try {
+        cachePublicInventory(res);
         const [rows] = await db.query('SELECT * FROM Products ORDER BY product_name ASC');
         const enriched = rows.map(row => ({
             ...row,
@@ -200,6 +207,7 @@ router.get('/', async (req, res) => {
 // GET /products/stock - lightweight endpoint: [{name, stock}]
 router.get('/stock', async (req, res) => {
     try {
+        cachePublicInventory(res);
         const [rows] = await db.query(
             'SELECT product_name AS name, quantity AS stock FROM Products ORDER BY product_name ASC'
         );
