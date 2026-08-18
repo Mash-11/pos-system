@@ -18,6 +18,21 @@ function toQuantity(value) {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
+function normalizeName(value) {
+    return String(value || '')
+        .toLowerCase()
+        .replace(/&/g, 'and')
+        // remove common pack/variant suffixes
+        .replace(/\s*\(\s*\d+\s*-?\s*pack\s*\)/gi, '')
+        .replace(/\s*\(\s*\d+\s*\)/g, '')
+        .replace(/\s*\bpack\b\s*\d*/gi, '')
+        // punctuation/spacing normalization
+        .replace(/[^a-z0-9]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+
 async function upsertCustomer(conn, customer = {}, total = 0) {
     const name = customer.name || 'Website Customer';
     const phone = customer.phone || null;
@@ -60,31 +75,64 @@ async function upsertCustomer(conn, customer = {}, total = 0) {
 }
 
 async function findProduct(conn, item) {
-    if (item.websiteProductId) {
+    const websiteProductId = item.websiteProductId || item.productId || item.product;
+    const itemName = item.name || item.productName || '';
+
+    if (websiteProductId) {
         const [byWebsiteId] = await conn.query(
             'SELECT product_id, product_name, quantity FROM Products WHERE website_product_id = ? LIMIT 1',
-            [item.websiteProductId]
+            [websiteProductId]
         );
         if (byWebsiteId.length) return byWebsiteId[0];
     }
 
     const [exact] = await conn.query(
-        'SELECT product_id, product_name, quantity FROM Products WHERE LOWER(product_name) = LOWER(?) LIMIT 1',
-        [item.name]
+        'SELECT product_id, product_name, quantity, website_product_id FROM Products WHERE LOWER(product_name) = LOWER(?) LIMIT 1',
+        [itemName]
     );
-    if (exact.length) return exact[0];
+    if (exact.length) {
+        await linkWebsiteProductId(conn, exact[0], websiteProductId);
+        return exact[0];
+    }
 
-    const baseName = String(item.name || '').replace(/\s*\(\d+-?pack\)/i, '').trim();
+    const baseName = String(itemName || '').replace(/\s*\(\d+-?pack\)/i, '').trim();
     if (!baseName) return null;
 
-    const [partial] = await conn.query(
-        `SELECT product_id, product_name, quantity FROM Products
+    const normalizedItemName = normalizeName(baseName);
+    const [candidates] = await conn.query(
+        `SELECT product_id, product_name, quantity, website_product_id FROM Products
          WHERE LOWER(product_name) = LOWER(?)
             OR LOWER(product_name) LIKE LOWER(CONCAT('%', ?, '%'))
-         LIMIT 1`,
-        [baseName, baseName]
+            OR LOWER(?) LIKE LOWER(CONCAT('%', product_name, '%'))`,
+        [baseName, baseName, baseName]
     );
-    return partial[0] || null;
+    const product = candidates.find(row => normalizeName(row.product_name) === normalizedItemName)
+        || candidates.find(row => {
+            const normalizedProductName = normalizeName(row.product_name);
+            return normalizedProductName && (
+                normalizedItemName.includes(normalizedProductName)
+                || normalizedProductName.includes(normalizedItemName)
+            );
+        })
+        || candidates[0]
+        || null;
+
+    await linkWebsiteProductId(conn, product, websiteProductId);
+    return product;
+}
+
+async function linkWebsiteProductId(conn, product, websiteProductId) {
+    if (!product || !websiteProductId || product.website_product_id) return;
+
+    try {
+        await conn.query(
+            'UPDATE Products SET website_product_id = ? WHERE product_id = ? AND website_product_id IS NULL',
+            [websiteProductId, product.product_id]
+        );
+        product.website_product_id = websiteProductId;
+    } catch (err) {
+        if (err.code !== 'ER_DUP_ENTRY') throw err;
+    }
 }
 
 async function insertPayment(conn, saleId, total, paymentRef) {
