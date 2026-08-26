@@ -61,21 +61,39 @@ router.post('/', async (req, res) => {
         );
         const sale_id = saleResult.insertId;
 
-        // 2. Insert sale items + deduct stock
+        // 2. Insert sale items in one batch
+        const saleItems = items.map(item => [
+            sale_id,
+            item.product_id,
+            item.quantity,
+            item.price
+        ]);
+        await conn.query(
+            `INSERT INTO Sales_Items (sale_id, product_id, quantity, price) VALUES ?`,
+            [saleItems]
+        );
+
+        // 3. Deduct stock in one batch update
+        const quantities = new Map();
         for (const item of items) {
-            await conn.query(
-                `INSERT INTO Sales_Items (sale_id, product_id, quantity, price)
-                 VALUES (?, ?, ?, ?)`,
-                [sale_id, item.product_id, item.quantity, item.price]
+            quantities.set(
+                item.product_id,
+                (quantities.get(item.product_id) || 0) + item.quantity
             );
+        }
+        const productIds = Array.from(quantities.keys());
+        if (productIds.length) {
+            const cases = productIds.map(() => 'WHEN ? THEN quantity - ?').join(' ');
+            const caseParams = productIds.flatMap(id => [id, quantities.get(id)]);
             await conn.query(
-                `UPDATE Products SET quantity = quantity - ?
-                 WHERE product_id = ?`,
-                [item.quantity, item.product_id]
+                `UPDATE Products
+                 SET quantity = CASE product_id ${cases} ELSE quantity END
+                 WHERE product_id IN (?)`,
+                [...caseParams, productIds]
             );
         }
 
-        // 3. Insert payment
+        // 4. Insert payment
         await conn.query(
             `INSERT INTO Payments (sale_id, amount_paid, change_given, method)
              VALUES (?, ?, ?, ?)`,
@@ -84,15 +102,17 @@ router.post('/', async (req, res) => {
 
         await conn.commit();
 
-        // 4. Sync updated stock levels to the website
+        // 5. Sync updated stock levels to the website (fire-and-forget)
         try {
-            for (const item of items) {
-                const [[prod]] = await conn.query(
-                    'SELECT product_name, quantity FROM Products WHERE product_id = ?',
-                    [item.product_id]
+            if (productIds.length) {
+                const [products] = await db.query(
+                    `SELECT product_name, quantity
+                     FROM Products
+                     WHERE product_id IN (?)`,
+                    [productIds]
                 );
-                if (prod) {
-                    const { syncStockToWebsite } = require('../utils/websiteSync');
+                const { syncStockToWebsite } = require('../utils/websiteSync');
+                for (const prod of products) {
                     syncStockToWebsite(prod.product_name, prod.quantity);
                 }
             }

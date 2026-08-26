@@ -177,7 +177,7 @@ router.post('/', async (req, res) => {
     }
 
     const conn = await db.getConnection();
-    const stockSync = [];
+    const stockAdjustments = new Map();
 
     try {
         await conn.beginTransaction();
@@ -250,7 +250,10 @@ router.post('/', async (req, res) => {
                 throw new Error(`Product "${item.name}" was not found in POS inventory.`);
             }
 
-            if (Number(product.quantity) < quantity) {
+            // Track projected stock across multiple items that map to the same product.
+            const alreadyDeducted = stockAdjustments.get(product.product_id)?.qty || 0;
+            const projectedStock = Number(product.quantity) - alreadyDeducted;
+            if (projectedStock < quantity) {
                 throw new Error(`Not enough POS stock for "${product.product_name}".`);
             }
 
@@ -261,31 +264,45 @@ router.post('/', async (req, res) => {
             );
 
             await conn.query(
-                'UPDATE Products SET quantity = quantity - ? WHERE product_id = ?',
-                [quantity, product.product_id]
-            );
-
-            await conn.query(
                 `INSERT INTO Inventory (product_id, adjustment, reason)
                  VALUES (?, ?, ?)`,
                 [product.product_id, -quantity, `Website order #${website_order_id}`]
             );
 
-            const [[updated]] = await conn.query(
-                'SELECT product_name, quantity FROM Products WHERE product_id = ?',
-                [product.product_id]
+            stockAdjustments.set(product.product_id, {
+                name: product.product_name,
+                qty: alreadyDeducted + quantity
+            });
+        }
+
+        // Batch update product stock once for all items.
+        const productIds = Array.from(stockAdjustments.keys());
+        if (productIds.length) {
+            const cases = productIds.map(() => 'WHEN ? THEN quantity - ?').join(' ');
+            const caseParams = productIds.flatMap(id => [id, stockAdjustments.get(id).qty]);
+            await conn.query(
+                `UPDATE Products
+                 SET quantity = CASE product_id ${cases} ELSE quantity END
+                 WHERE product_id IN (?)`,
+                [...caseParams, productIds]
             );
-            if (updated) {
-                stockSync.push({ name: updated.product_name, quantity: updated.quantity });
-            }
         }
 
         await insertPayment(conn, saleId, orderTotal, paymentRef);
 
         await conn.commit();
 
-        for (const row of stockSync) {
-            syncStockToWebsite(row.name, row.quantity);
+        // Sync updated stock levels to the website (fire-and-forget).
+        if (productIds.length) {
+            const [products] = await db.query(
+                `SELECT product_name, quantity
+                 FROM Products
+                 WHERE product_id IN (?)`,
+                [productIds]
+            );
+            for (const prod of products) {
+                syncStockToWebsite(prod.product_name, prod.quantity);
+            }
         }
 
         res.json({

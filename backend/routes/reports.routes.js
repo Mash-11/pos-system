@@ -48,6 +48,9 @@ function dateStamp() {
     return new Date().toISOString().slice(0, 10);
 }
 
+const MAX_EXPORT_DAYS = 90;
+const MAX_EXPORT_ROWS = 5000;
+
 // GET /api/reports/summary
 router.get('/summary', async (req, res) => {
     const days = req.query.days || 30;
@@ -228,7 +231,7 @@ router.get('/payments-revenue', async (req, res) => {
 
 // GET /api/reports/export - detailed multi-section CSV for analysis.
 router.get('/export', async (req, res) => {
-    const days = Math.max(1, parseInt(req.query.days, 10) || 30);
+    const days = Math.min(MAX_EXPORT_DAYS, Math.max(1, parseInt(req.query.days, 10) || 30));
     const generatedAt = new Date();
     const fromLabel = `${days} day${days === 1 ? '' : 's'}`;
 
@@ -368,8 +371,9 @@ router.get('/export', async (req, res) => {
                  GROUP BY s.sale_id, s.date, u.username, c.name, c.phone, c.email,
                           s.payment_method, p.method, p.reference, s.website_order_id,
                           s.total_amount, p.amount_paid, p.change_given
-                 ORDER BY s.date DESC`,
-                [days]
+                 ORDER BY s.date DESC
+                 LIMIT ?`,
+                [days, MAX_EXPORT_ROWS]
             ),
             safeQuery(
                 `SELECT
@@ -389,8 +393,9 @@ router.get('/export', async (req, res) => {
                  LEFT JOIN Users u ON u.user_id = s.user_id
                  LEFT JOIN Products p ON p.product_id = si.product_id
                  WHERE s.date >= DATE_SUB(NOW(), INTERVAL ? DAY)
-                 ORDER BY s.date DESC, s.sale_id DESC`,
-                [days]
+                 ORDER BY s.date DESC, s.sale_id DESC
+                 LIMIT ?`,
+                [days, MAX_EXPORT_ROWS]
             ),
             safeQuery(
                 `SELECT
@@ -421,8 +426,9 @@ router.get('/export', async (req, res) => {
                  FROM Inventory i
                  LEFT JOIN Products p ON p.product_id = i.product_id
                  WHERE i.date >= DATE_SUB(NOW(), INTERVAL ? DAY)
-                 ORDER BY i.date DESC`,
-                [days]
+                 ORDER BY i.date DESC
+                 LIMIT ?`,
+                [days, MAX_EXPORT_ROWS]
             ),
             safeQuery(
                 `SELECT
@@ -444,8 +450,9 @@ router.get('/export', async (req, res) => {
                  GROUP BY wo.order_id, wo.website_order_id, wo.created_at, wo.customer_name,
                           wo.customer_phone, wo.customer_email, wo.customer_address,
                           wo.status, wo.payment_ref, wo.total_amount
-                 ORDER BY wo.created_at DESC`,
-                [days]
+                 ORDER BY wo.created_at DESC
+                 LIMIT ?`,
+                [days, MAX_EXPORT_ROWS]
             )
         ]);
 

@@ -86,9 +86,10 @@ function toNumber(value, fallback = 0) {
 
 function imageFromUpload(file) {
     if (!file) return null;
-    return isVercel
-        ? `data:${file.mimetype};base64,${file.buffer.toString('base64')}`
-        : `/uploads/${file.filename}`;
+    // On Vercel the filesystem is ephemeral, so local image paths won't work.
+    // Images must go through Cloudinary (or another external store).
+    if (isVercel) return null;
+    return `/uploads/${file.filename}`;
 }
 
 function uploadBufferToCloudinary(file) {
@@ -139,22 +140,9 @@ async function imageUrlFromUpload(file) {
     return imageFromUpload(file);
 }
 
-function imageBase64FromUpload(file) {
-    if (!file) return null;
-    if (isVercel) {
-        return `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
-    }
-
-    const fs = require('fs');
-    return `data:${file.mimetype};base64,${fs.readFileSync(file.path, { encoding: 'base64' })}`;
-}
-
-function imageValueForWebsite(file, savedImage) {
-    if (!file) return null;
-    if (savedImage && (savedImage.startsWith('http') || savedImage.startsWith('data:'))) {
-        return savedImage;
-    }
-    return imageBase64FromUpload(file);
+function imageValueForWebsite(savedImage) {
+    // Only send an external image URL to the website; never inline base64.
+    return savedImage && savedImage.startsWith('http') ? savedImage : null;
 }
 
 function isImageStorageError(err) {
@@ -173,7 +161,7 @@ function productSaveErrorMessage(err) {
     return 'Server error while saving product.';
 }
 
-async function syncToWebsite(product, imageBase64 = null) {
+async function syncToWebsite(product, imageUrl = null) {
     try {
         const { syncProductToWebsite } = require('../utils/websiteSync');
         syncProductToWebsite({
@@ -181,7 +169,7 @@ async function syncToWebsite(product, imageBase64 = null) {
             category: product.category,
             price: product.price,
             quantity: product.quantity,
-            imageBase64
+            imageUrl
         });
     } catch (err) {
         console.error('Website product sync error:', err.message);
@@ -307,6 +295,12 @@ router.post('/', uploadProductImage, async (req, res) => {
     }
 
     const image = await imageUrlFromUpload(req.file);
+    if (req.file && !image && isVercel && !CLOUDINARY_READY) {
+        return res.status(400).json({
+            message: 'Image upload requires Cloudinary credentials in production.'
+        });
+    }
+
     const product = {
         product_name,
         category: category || null,
@@ -318,7 +312,7 @@ router.post('/', uploadProductImage, async (req, res) => {
 
     try {
         let result;
-        let imageForWebsite = imageValueForWebsite(req.file, product.image);
+        let imageForWebsite = imageValueForWebsite(product.image);
         let warning = null;
 
         try {
@@ -354,7 +348,12 @@ router.put('/:id', uploadProductImage, async (req, res) => {
 
     try {
         const image = await imageUrlFromUpload(req.file);
-        let imageForWebsite = imageValueForWebsite(req.file, image);
+        if (req.file && !image && isVercel && !CLOUDINARY_READY) {
+            return res.status(400).json({
+                message: 'Image upload requires Cloudinary credentials in production.'
+            });
+        }
+        let imageForWebsite = imageValueForWebsite(image);
         let warning = null;
         const product = {
             product_name,
