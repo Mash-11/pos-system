@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const router  = express.Router();
 const db      = require('../config/db');
 
@@ -50,6 +50,45 @@ function dateStamp() {
 
 const MAX_EXPORT_DAYS = 90;
 const MAX_EXPORT_ROWS = 5000;
+
+// GET /api/reports/site-stats — lightweight endpoint for the website's stat counters.
+// Returns total products sold (all-time), total unique customers, and total categories
+// in a single response with CDN caching. This replaces the old N+1 approach where the
+// website fetched every sale and then each sale's detail individually.
+router.get('/site-stats', async (req, res) => {
+    try {
+        res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
+
+        const [[totals]] = await db.query(
+            `SELECT
+                COALESCE(SUM(si.quantity), 0) AS products_sold,
+                COUNT(DISTINCT s.sale_id)     AS total_sales
+             FROM Sales s
+             JOIN Sales_Items si ON si.sale_id = s.sale_id`
+        );
+
+        const [[catCount]] = await db.query(
+            `SELECT COUNT(DISTINCT COALESCE(category, 'Uncategorised')) AS categories
+             FROM Products
+             WHERE product_name NOT LIKE '[ARCHIVED]%'`
+        );
+
+        // Collect website_order_ids so the website can de-duplicate
+        const [webIds] = await db.query(
+            `SELECT website_order_id FROM Sales WHERE website_order_id IS NOT NULL AND website_order_id != ''`
+        );
+
+        res.json({
+            products: Number(totals.products_sold) || 0,
+            customers: Number(totals.total_sales) || 0,
+            categories: Number(catCount.categories) || 0,
+            websiteOrderIds: webIds.map(r => r.website_order_id)
+        });
+    } catch (err) {
+        console.error('[REPORTS site-stats]', err);
+        res.status(500).json({ message: 'Server error.' });
+    }
+});
 
 // GET /api/reports/summary
 router.get('/summary', async (req, res) => {
@@ -208,7 +247,7 @@ router.get('/peak-hours', async (req, res) => {
     }
 });
 
-// GET /api/reports/payments-revenue — payment method breakdown with revenue
+// GET /api/reports/payments-revenue â€” payment method breakdown with revenue
 router.get('/payments-revenue', async (req, res) => {
     const days = req.query.days || 30;
     try {
@@ -604,3 +643,4 @@ router.get('/export', async (req, res) => {
 });
 
 module.exports = router;
+
