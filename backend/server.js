@@ -59,9 +59,9 @@ let _schemaReady = null;
 function getSchemaReady() {
     if (!_schemaReady) {
         _schemaReady = db.query('SELECT 1')
-            .then(async () => {
+            .then(() => {
                 console.log('Database connected successfully');
-                await ensureRuntimeSchema();
+                // ensureRuntimeSchema removed to prevent locks
             })
             .catch(err => {
                 console.error('Database connection failed:', err);
