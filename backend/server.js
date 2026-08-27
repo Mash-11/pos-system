@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
 
@@ -53,16 +53,28 @@ async function ensureRuntimeSchema() {
     await runMigration('ALTER TABLE Web_Order_Items MODIFY COLUMN product_name VARCHAR(255) NOT NULL', ['ER_BAD_FIELD_ERROR', 'ER_NO_SUCH_TABLE']);
 }
 
-const schemaReady = db.query('SELECT 1')
-    .then(async () => {
-        console.log('Database connected successfully');
-        await ensureRuntimeSchema();
-    })
-    .catch(err => console.error('Database connection failed:', err));
+// Schema migrations run once per cold start (not per-request).
+// schemaReady is a Promise resolved before the first request is served.
+let _schemaReady = null;
+function getSchemaReady() {
+    if (!_schemaReady) {
+        _schemaReady = db.query('SELECT 1')
+            .then(async () => {
+                console.log('Database connected successfully');
+                await ensureRuntimeSchema();
+            })
+            .catch(err => {
+                console.error('Database connection failed:', err);
+                _schemaReady = null; // allow retry on next request
+                throw err;
+            });
+    }
+    return _schemaReady;
+}
 
 app.use(async (req, res, next) => {
     try {
-        await schemaReady;
+        await getSchemaReady();
         next();
     } catch (err) {
         res.status(500).json({ message: 'Database schema is not ready.' });
@@ -92,3 +104,4 @@ if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
 }
 
 module.exports = app;
+

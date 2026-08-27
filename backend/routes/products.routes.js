@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const router = express.Router();
 const db = require('../config/db');
 const multer = require('multer');
@@ -9,7 +9,7 @@ const cloudinary = require('cloudinary').v2;
 function cachePublicInventory(res) {
     // The website refreshes display stock separately and validates sales on the
     // server. A small CDN cache prevents every visitor from waking a function.
-    res.set('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=120');
+    res.set('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=300');
 }
 
 const isVercel = !!process.env.VERCEL;
@@ -180,7 +180,7 @@ async function syncToWebsite(product, imageUrl = null) {
 router.get('/', async (req, res) => {
     try {
         cachePublicInventory(res);
-        const [rows] = await db.query('SELECT * FROM Products ORDER BY product_name ASC');
+        const [rows] = await db.query('SELECT product_id, product_name, category, price, quantity, barcode, image, website_product_id FROM Products ORDER BY product_name ASC');
         const enriched = rows.map(row => ({
             ...row,
             stock: row.quantity
@@ -433,3 +433,4 @@ router.delete('/:id', async (req, res) => {
 });
 
 module.exports = router;
+
