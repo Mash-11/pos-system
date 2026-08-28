@@ -20,11 +20,15 @@
     },
     {
       "source": "/api/products/stock",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=20, s-maxage=30, stale-while-revalidate=60" }]
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=120, s-maxage=300, stale-while-revalidate=600" }]
     },
     {
       "source": "/api/products",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=20, s-maxage=30, stale-while-revalidate=60" }]
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=120, s-maxage=300, stale-while-revalidate=600" }]
+    },
+    {
+      "source": "/api/reports/site-stats",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, s-maxage=600, stale-while-revalidate=1200" }]
     },
     {
       "source": "/api/(.*)",
