@@ -7,9 +7,11 @@ const { Readable } = require('stream');
 const cloudinary = require('cloudinary').v2;
 
 function cachePublicInventory(res) {
-    // The website refreshes display stock separately and validates sales on the
-    // server. A small CDN cache prevents every visitor from waking a function.
-    res.set('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=300');
+    // Serve stale stock from CDN edge for up to 5 minutes. Stock accuracy is
+    // enforced server-side at order time — display numbers don't need to be
+    // real-time and CDN caching is the single biggest lever for reducing
+    // Vercel Fluid Active CPU on public product/stock endpoints.
+    res.set('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
 }
 
 const isVercel = !!process.env.VERCEL;
