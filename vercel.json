@@ -4,35 +4,40 @@
     { "src": "backend/server.js", "use": "@vercel/node" },
     { "src": "frontend/**/*", "use": "@vercel/static" }
   ],
-  "rewrites": [
-    { "source": "/api/:path*", "destination": "backend/server.js" },
-    { "source": "/uploads/:path*", "destination": "frontend/uploads/:path*" },
-    { "source": "/:path*", "destination": "frontend/:path*" }
-  ],
-  "headers": [
+  "routes": [
     {
-      "source": "/uploads/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      "src": "/api/reports/site-stats",
+      "dest": "backend/server.js",
+      "headers": { "Cache-Control": "public, max-age=300, s-maxage=600, stale-while-revalidate=1200" }
     },
     {
-      "source": "/(.*\\.(js|css|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|otf))",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      "src": "/api/products/stock",
+      "dest": "backend/server.js",
+      "headers": { "Cache-Control": "public, max-age=120, s-maxage=300, stale-while-revalidate=600" }
     },
     {
-      "source": "/api/products/stock",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=120, s-maxage=300, stale-while-revalidate=600" }]
+      "src": "/api/products",
+      "dest": "backend/server.js",
+      "headers": { "Cache-Control": "public, max-age=120, s-maxage=300, stale-while-revalidate=600" }
     },
     {
-      "source": "/api/products",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=120, s-maxage=300, stale-while-revalidate=600" }]
+      "src": "/api/(.*)",
+      "dest": "backend/server.js",
+      "headers": { "Cache-Control": "no-store, must-revalidate" }
     },
     {
-      "source": "/api/reports/site-stats",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, s-maxage=600, stale-while-revalidate=1200" }]
+      "src": "/uploads/(.*)",
+      "dest": "frontend/uploads/$1",
+      "headers": { "Cache-Control": "public, max-age=31536000, immutable" }
     },
     {
-      "source": "/api/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "no-store, must-revalidate" }]
+      "src": "/(.*\\.(js|css|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|otf))",
+      "dest": "frontend/$1",
+      "headers": { "Cache-Control": "public, max-age=31536000, immutable" }
+    },
+    {
+      "src": "/(.*)",
+      "dest": "frontend/$1"
     }
   ]
 }
