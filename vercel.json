@@ -4,10 +4,10 @@
     { "src": "backend/server.js", "use": "@vercel/node" },
     { "src": "frontend/**/*", "use": "@vercel/static" }
   ],
-  "routes": [
-    { "src": "/api/(.*)", "dest": "backend/server.js" },
-    { "src": "/uploads/(.*)", "dest": "frontend/uploads/$1" },
-    { "src": "/(.*)", "dest": "frontend/$1" }
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "backend/server.js" },
+    { "source": "/uploads/:path*", "destination": "frontend/uploads/:path*" },
+    { "source": "/:path*", "destination": "frontend/:path*" }
   ],
   "headers": [
     {
