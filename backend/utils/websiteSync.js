@@ -3,9 +3,12 @@ const https = require('https');
 const WEBSITE_HOST = 'www.roninchopsticks.com';
 const SYNC_PATH = '/api/inventory-sync';
 const SYNC_TIMEOUT_MS = 8000;
+const SYNC_DEBOUNCE_MS = 400;
 
 // Keep connections alive across sync calls to avoid repeated TLS handshakes.
 const agent = new https.Agent({ keepAlive: true, maxSockets: 10 });
+const pendingSyncs = new Map();
+let flushTimer = null;
 
 function syncHeaders(data) {
     const headers = {
@@ -58,6 +61,44 @@ function postToWebsite(payload) {
     });
 }
 
+function flushPendingSyncs() {
+    if (pendingSyncs.size === 0) {
+        flushTimer = null;
+        return;
+    }
+
+    const payloads = Array.from(pendingSyncs.values());
+    pendingSyncs.clear();
+    flushTimer = null;
+
+    payloads.forEach((payload) => {
+        postToWebsite(payload)
+            .then(() => {
+                console.log(`[SYNC] "${payload.productName || 'unknown'}" updated (stock=${payload.stock ?? 'n/a'}).`);
+            })
+            .catch((error) => {
+                const label = payload.productName || 'unknown';
+                console.error(`[ERROR] Website Sync Error for "${label}":`, error.message);
+            });
+    });
+}
+
+function queueSync(payload) {
+    const key = payload.productName || payload.product_id || 'default';
+    const merged = {
+        ...pendingSyncs.get(key),
+        ...payload,
+        productName: payload.productName || pendingSyncs.get(key)?.productName || 'unknown'
+    };
+    pendingSyncs.set(key, merged);
+
+    if (flushTimer) {
+        clearTimeout(flushTimer);
+    }
+
+    flushTimer = setTimeout(flushPendingSyncs, SYNC_DEBOUNCE_MS);
+}
+
 /**
  * Synchronizes a full product to the website.
  * @param {Object} product - The product data to sync.
@@ -70,18 +111,11 @@ function syncProductToWebsite(product) {
         category: product.category
     };
 
-    // Send a Cloudinary/image URL only; never base64 to keep payloads small.
     if (product.imageUrl && product.imageUrl.startsWith('http')) {
         payload.imageUrl = product.imageUrl;
     }
 
-    postToWebsite(payload)
-        .then(() => {
-            console.log(`[SYNC] Website Sync: "${payload.productName}" updated (stock=${payload.stock}).`);
-        })
-        .catch((error) => {
-            console.error(`[ERROR] Website Sync Error for "${payload.productName}":`, error.message);
-        });
+    queueSync(payload);
 }
 
 /**
@@ -90,13 +124,7 @@ function syncProductToWebsite(product) {
  * @param {number} stock - The new stock level.
  */
 function syncStockToWebsite(productName, stock) {
-    postToWebsite({ productName, stock })
-        .then(() => {
-            console.log(`[SYNC] Stock Sync: "${productName}" updated to ${stock}.`);
-        })
-        .catch((error) => {
-            console.error(`[ERROR] Stock Sync Error for "${productName}":`, error.message);
-        });
+    queueSync({ productName, stock });
 }
 
-module.exports = { syncProductToWebsite, syncStockToWebsite };
+module.exports = { syncProductToWebsite, syncStockToWebsite, _pendingSyncs: pendingSyncs, _flushPendingSyncs: flushPendingSyncs };
