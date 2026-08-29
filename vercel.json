@@ -6,17 +6,12 @@
   ],
   "routes": [
     {
-      "src": "/api/reports/site-stats",
+      "src": "/api/reports/site-stats(/.*)?",
       "dest": "backend/server.js",
       "headers": { "Cache-Control": "public, max-age=300, s-maxage=600, stale-while-revalidate=1200" }
     },
     {
-      "src": "/api/products/stock",
-      "dest": "backend/server.js",
-      "headers": { "Cache-Control": "public, max-age=120, s-maxage=300, stale-while-revalidate=600" }
-    },
-    {
-      "src": "/api/products",
+      "src": "/api/products(/.*)?",
       "dest": "backend/server.js",
       "headers": { "Cache-Control": "public, max-age=120, s-maxage=300, stale-while-revalidate=600" }
     },

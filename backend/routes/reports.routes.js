@@ -265,7 +265,10 @@ router.get('/payments-revenue', async (req, res) => {
 });
 
 // GET /api/reports/export - detailed multi-section CSV for analysis.
+// Never cache this: it runs 11 aggregate queries and streams a large CSV,
+// so a CDN hit would force the server to regenerate it on every request.
 router.get('/export', async (req, res) => {
+    res.set('Cache-Control', 'no-store, must-revalidate');
     const days = Math.min(MAX_EXPORT_DAYS, Math.max(1, parseInt(req.query.days, 10) || 30));
     const generatedAt = new Date();
     const fromLabel = `${days} day${days === 1 ? '' : 's'}`;

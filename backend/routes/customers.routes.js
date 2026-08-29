@@ -3,10 +3,11 @@ const router  = express.Router();
 const db      = require('../config/db');
 
 // GET all customers
+// Bounded to avoid a full-table copy on every request if the table grows large.
 router.get('/', async (req, res) => {
     try {
         const [rows] = await db.query(
-            'SELECT * FROM Customers ORDER BY name ASC'
+            'SELECT * FROM Customers ORDER BY name ASC LIMIT 500'
         );
         res.json(rows);
     } catch (err) {

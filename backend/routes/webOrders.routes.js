@@ -320,9 +320,10 @@ router.post('/', async (req, res) => {
 });
 
 // Legacy read endpoints kept for debugging/admin audit.
+// Bounded so an unmanaged audit query can't pull an ever-growing history.
 router.get('/', async (req, res) => {
     try {
-        const [orders] = await db.query('SELECT * FROM Web_Orders ORDER BY created_at DESC');
+        const [orders] = await db.query('SELECT * FROM Web_Orders ORDER BY created_at DESC LIMIT 500');
         res.json(orders);
     } catch (err) {
         res.status(500).json({ message: 'Server error.' });
