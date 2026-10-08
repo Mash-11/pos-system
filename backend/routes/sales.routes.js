@@ -106,14 +106,14 @@ router.post('/', async (req, res) => {
         try {
             if (productIds.length) {
                 const [products] = await db.query(
-                    `SELECT product_name, quantity
+                    `SELECT product_id, product_name, quantity, website_product_id
                      FROM Products
                      WHERE product_id IN (?)`,
                     [productIds]
                 );
                 const { syncStockToWebsite } = require('../utils/websiteSync');
                 for (const prod of products) {
-                    syncStockToWebsite(prod.product_name, prod.quantity);
+                    syncStockToWebsite(prod.product_name, prod.quantity, prod.website_product_id, prod.product_id);
                 }
             }
         } catch (syncErr) {

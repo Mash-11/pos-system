@@ -35,13 +35,13 @@ router.post('/', async (req, res) => {
 
         // Fetch updated data for sync
         const [[prod]] = await db.query(
-            'SELECT product_name, quantity FROM Products WHERE product_id = ?',
+            'SELECT product_id, product_name, quantity, website_product_id FROM Products WHERE product_id = ?',
             [product_id]
         );
 
         if (prod) {
             const { syncStockToWebsite } = require('../utils/websiteSync');
-            syncStockToWebsite(prod.product_name, prod.quantity);
+            syncStockToWebsite(prod.product_name, prod.quantity, prod.website_product_id, prod.product_id);
         }
 
         res.json({ message: 'Adjustment logged and synced.' });

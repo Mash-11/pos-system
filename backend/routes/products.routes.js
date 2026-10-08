@@ -86,6 +86,29 @@ function toNumber(value, fallback = 0) {
     return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+function normalizeProductName(name) {
+    return String(name || '')
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+}
+
+async function findDuplicateProductName(name, excludedId = null) {
+    const key = normalizeProductName(name);
+    if (!key) return null;
+
+    const [products] = await db.query(
+        'SELECT product_id, product_name FROM Products WHERE product_name NOT LIKE ? ',
+        ['[ARCHIVED] %']
+    );
+    return products.find(product =>
+        Number(product.product_id) !== Number(excludedId)
+        && normalizeProductName(product.product_name) === key
+    ) || null;
+}
+
 function imageFromUpload(file) {
     if (!file) return null;
     // On Vercel the filesystem is ephemeral, so local image paths won't work.
@@ -168,6 +191,8 @@ async function syncToWebsite(product, imageUrl = null) {
         const { syncProductToWebsite } = require('../utils/websiteSync');
         syncProductToWebsite({
             product_name: product.product_name,
+            posProductId: product.product_id || null,
+            websiteProductId: product.website_product_id || null,
             category: product.category,
             price: product.price,
             quantity: product.quantity,
@@ -199,7 +224,7 @@ router.get('/stock', async (req, res) => {
     try {
         cachePublicInventory(res);
         const [rows] = await db.query(
-            'SELECT product_name AS name, quantity AS stock FROM Products ORDER BY product_name ASC'
+            'SELECT product_name AS name, quantity AS stock, website_product_id AS websiteProductId FROM Products ORDER BY product_name ASC'
         );
         res.json(rows);
     } catch (err) {
@@ -237,10 +262,16 @@ router.post('/sync-from-website', async (req, res) => {
         }
 
         if (!existing.length) {
-            [existing] = await db.query(
-                'SELECT * FROM Products WHERE LOWER(product_name) = LOWER(?) LIMIT 1',
-                [product_name]
-            );
+            const [namedProducts] = await db.query('SELECT * FROM Products');
+            existing = namedProducts.filter(product =>
+                normalizeProductName(product.product_name) === normalizeProductName(product_name)
+            ).slice(0, 2);
+            if (existing.length > 1) {
+                return res.status(409).json({
+                    message: 'More than one POS product has this name. Resolve the duplicate in POS before syncing.',
+                    duplicateProductIds: existing.map(product => product.product_id)
+                });
+            }
         }
 
         if (existing.length) {
@@ -296,6 +327,19 @@ router.post('/', uploadProductImage, async (req, res) => {
         return res.status(400).json({ message: 'Name and price are required.' });
     }
 
+    try {
+        const duplicate = await findDuplicateProductName(product_name);
+        if (duplicate) {
+            return res.status(409).json({
+                message: `A product named “${duplicate.product_name}” already exists. Edit that product instead of creating a duplicate.`,
+                duplicateProductId: duplicate.product_id
+            });
+        }
+    } catch (err) {
+        console.error('[PRODUCTS POST duplicate check]', err);
+        return res.status(500).json({ message: 'Could not validate the product name.' });
+    }
+
     const image = await imageUrlFromUpload(req.file);
     if (req.file && !image && isVercel && !CLOUDINARY_READY) {
         return res.status(400).json({
@@ -336,7 +380,7 @@ router.post('/', uploadProductImage, async (req, res) => {
             );
         }
 
-        syncToWebsite(product, imageForWebsite);
+        syncToWebsite({ ...product, product_id: result.insertId }, imageForWebsite);
         res.json({ product_id: result.insertId, message: 'Product added.', warning });
     } catch (err) {
         console.error('[PRODUCTS POST /]', err);
@@ -349,6 +393,14 @@ router.put('/:id', uploadProductImage, async (req, res) => {
     const { product_name, category, price, quantity, barcode } = req.body;
 
     try {
+        const duplicate = await findDuplicateProductName(product_name, req.params.id);
+        if (duplicate) {
+            return res.status(409).json({
+                message: `A product named “${duplicate.product_name}” already exists. Choose a unique name or edit that existing product.`,
+                duplicateProductId: duplicate.product_id
+            });
+        }
+
         const image = await imageUrlFromUpload(req.file);
         if (req.file && !image && isVercel && !CLOUDINARY_READY) {
             return res.status(400).json({
@@ -397,7 +449,15 @@ router.put('/:id', uploadProductImage, async (req, res) => {
         }
 
         if (product_name && price) {
-            syncToWebsite(product, imageForWebsite);
+            const [[savedProduct]] = await db.query(
+                'SELECT website_product_id FROM Products WHERE product_id = ? LIMIT 1',
+                [req.params.id]
+            );
+            syncToWebsite({
+                ...product,
+                product_id: req.params.id,
+                website_product_id: savedProduct?.website_product_id || null
+            }, imageForWebsite);
         }
 
         res.json({ message: 'Product updated.', warning });
@@ -435,4 +495,3 @@ router.delete('/:id', async (req, res) => {
 });
 
 module.exports = router;
-

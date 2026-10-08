@@ -1,4 +1,5 @@
 const https = require('https');
+const db = require('../config/db');
 
 const WEBSITE_HOST = 'www.roninchopsticks.com';
 const SYNC_PATH = '/api/inventory-sync';
@@ -40,7 +41,9 @@ function postToWebsite(payload) {
             res.on('data', (chunk) => { responseData += chunk; });
             res.on('end', () => {
                 if (res.statusCode >= 200 && res.statusCode < 300) {
-                    resolve({ status: res.statusCode, body: responseData });
+                    let body = {};
+                    try { body = JSON.parse(responseData); } catch (_) { /* Keep successful empty responses usable. */ }
+                    resolve({ status: res.statusCode, body });
                 } else {
                     reject(new Error(`HTTP ${res.statusCode}: ${responseData.slice(0, 200)}`));
                 }
@@ -73,7 +76,14 @@ function flushPendingSyncs() {
 
     payloads.forEach((payload) => {
         postToWebsite(payload)
-            .then(() => {
+            .then(async (result) => {
+                const websiteProductId = result.body?.websiteProductId;
+                if (websiteProductId && payload.posProductId) {
+                    await db.query(
+                        'UPDATE Products SET website_product_id = ? WHERE product_id = ?',
+                        [websiteProductId, payload.posProductId]
+                    );
+                }
                 console.log(`[SYNC] "${payload.productName || 'unknown'}" updated (stock=${payload.stock ?? 'n/a'}).`);
             })
             .catch((error) => {
@@ -84,7 +94,7 @@ function flushPendingSyncs() {
 }
 
 function queueSync(payload) {
-    const key = payload.productName || payload.product_id || 'default';
+    const key = payload.websiteProductId || payload.productName || payload.product_id || 'default';
     const merged = {
         ...pendingSyncs.get(key),
         ...payload,
@@ -106,6 +116,8 @@ function queueSync(payload) {
 function syncProductToWebsite(product) {
     const payload = {
         productName: product.product_name,
+        posProductId: product.posProductId || product.product_id || null,
+        websiteProductId: product.websiteProductId || product.website_product_id || null,
         stock: product.quantity,
         price: product.price,
         category: product.category
@@ -123,8 +135,8 @@ function syncProductToWebsite(product) {
  * @param {string} productName - The name of the product.
  * @param {number} stock - The new stock level.
  */
-function syncStockToWebsite(productName, stock) {
-    queueSync({ productName, stock });
+function syncStockToWebsite(productName, stock, websiteProductId = null, posProductId = null) {
+    queueSync({ productName, stock, websiteProductId, posProductId });
 }
 
 module.exports = { syncProductToWebsite, syncStockToWebsite, _pendingSyncs: pendingSyncs, _flushPendingSyncs: flushPendingSyncs };
