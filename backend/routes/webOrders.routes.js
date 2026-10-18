@@ -80,14 +80,14 @@ async function findProduct(conn, item) {
 
     if (websiteProductId) {
         const [byWebsiteId] = await conn.query(
-            'SELECT product_id, product_name, quantity FROM Products WHERE website_product_id = ? LIMIT 1',
+            'SELECT product_id, product_name, quantity FROM Products WHERE website_product_id = ? LIMIT 1 FOR UPDATE',
             [websiteProductId]
         );
         if (byWebsiteId.length) return byWebsiteId[0];
     }
 
     const [exact] = await conn.query(
-        'SELECT product_id, product_name, quantity, website_product_id FROM Products WHERE LOWER(product_name) = LOWER(?) LIMIT 1',
+        'SELECT product_id, product_name, quantity, website_product_id FROM Products WHERE LOWER(product_name) = LOWER(?) LIMIT 1 FOR UPDATE',
         [itemName]
     );
     if (exact.length) {
@@ -103,7 +103,8 @@ async function findProduct(conn, item) {
         `SELECT product_id, product_name, quantity, website_product_id FROM Products
          WHERE LOWER(product_name) = LOWER(?)
             OR LOWER(product_name) LIKE LOWER(CONCAT('%', ?, '%'))
-            OR LOWER(?) LIKE LOWER(CONCAT('%', product_name, '%'))`,
+            OR LOWER(?) LIKE LOWER(CONCAT('%', product_name, '%'))
+         FOR UPDATE`,
         [baseName, baseName, baseName]
     );
     const product = candidates.find(row => normalizeName(row.product_name) === normalizedItemName)

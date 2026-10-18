@@ -7,11 +7,12 @@ const { Readable } = require('stream');
 const cloudinary = require('cloudinary').v2;
 
 function cachePublicInventory(res) {
-    // Serve stale stock from CDN edge for up to 5 minutes. Stock accuracy is
-    // enforced server-side at order time — display numbers don't need to be
-    // real-time and CDN caching is the single biggest lever for reducing
-    // Vercel Fluid Active CPU on public product/stock endpoints.
-    res.set('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+    // Inventory changes after every POS sale. Never let the CDN keep showing
+    // quantities that can lead staff to sell stock that is already gone.
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.set('Surrogate-Control', 'no-store');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
 }
 
 const isVercel = !!process.env.VERCEL;

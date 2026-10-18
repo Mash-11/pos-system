@@ -53,6 +53,40 @@ router.post('/', async (req, res) => {
     try {
         await conn.beginTransaction();
 
+        // Lock and validate stock inside the sale transaction. This prevents stale
+        // POS screens and simultaneous checkouts from selling more than is on hand.
+        const quantities = new Map();
+        for (const item of items) {
+            const productId = Number(item.product_id);
+            const quantity = Number(item.quantity);
+            if (!Number.isInteger(productId) || productId <= 0 || !Number.isInteger(quantity) || quantity <= 0) {
+                await conn.rollback();
+                return res.status(400).json({ message: 'Each sale item needs a valid product and whole-number quantity.' });
+            }
+            quantities.set(productId, (quantities.get(productId) || 0) + quantity);
+        }
+        const productIds = Array.from(quantities.keys()).sort((a, b) => a - b);
+        const [lockedProducts] = await conn.query(
+            'SELECT product_id, product_name, quantity FROM Products WHERE product_id IN (?) ORDER BY product_id FOR UPDATE',
+            [productIds]
+        );
+        const byId = new Map(lockedProducts.map(product => [Number(product.product_id), product]));
+        for (const [productId, quantity] of quantities) {
+            const product = byId.get(productId);
+            if (!product) {
+                await conn.rollback();
+                return res.status(404).json({ message: 'A product in this sale no longer exists.' });
+            }
+            if (Number(product.quantity) < quantity) {
+                await conn.rollback();
+                return res.status(409).json({
+                    message: `Only ${product.quantity} of ${product.product_name} remain in stock. Refresh inventory and adjust the sale.`,
+                    product_id: productId,
+                    available: Number(product.quantity)
+                });
+            }
+        }
+
         // 1. Insert sale
         const [saleResult] = await conn.query(
             `INSERT INTO Sales (user_id, total_amount, payment_method)
@@ -74,14 +108,6 @@ router.post('/', async (req, res) => {
         );
 
         // 3. Deduct stock in one batch update
-        const quantities = new Map();
-        for (const item of items) {
-            quantities.set(
-                item.product_id,
-                (quantities.get(item.product_id) || 0) + item.quantity
-            );
-        }
-        const productIds = Array.from(quantities.keys());
         if (productIds.length) {
             const cases = productIds.map(() => 'WHEN ? THEN quantity - ?').join(' ');
             const caseParams = productIds.flatMap(id => [id, quantities.get(id)]);
