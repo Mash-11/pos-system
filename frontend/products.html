@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 <script src="js/theme.js"></script>
+    <script src="js/app.js"></script>
 <body>
 
 <div class="layout">
@@ -100,7 +101,7 @@
             <span class="topbar-title">Product Management</span>
             <div class="topbar-right">
                 <button class="btn btn-ghost" onclick="exportCSV()">
-                    ⬇ Export CSV
+                    Export CSV
                 </button>
                 <button class="btn btn-primary" onclick="openAddModal()">
                     + Add Product
@@ -312,7 +313,7 @@ let deletingId  = null;
 
 function exportCSV() {
     if (!allProducts.length) {
-        alert('No products to export.');
+        notify('No products to export.', 'error');
         return;
     }
 
@@ -324,9 +325,9 @@ function exportCSV() {
         const status = p.quantity <= 0 ? 'Out of Stock'
                      : p.quantity <= 5 ? 'Low Stock'
                      : 'In Stock';
-        csv += `${p.product_id},"${p.product_name}",`;
-        csv += `"${p.category || ''}",${parseFloat(p.price).toFixed(2)},`;
-        csv += `${p.quantity},"${p.barcode || ''}",${status}\n`;
+        csv += `${p.product_id},"${esc(p.product_name)}",`;
+        csv += `"${esc(p.category || '')}",${parseFloat(p.price).toFixed(2)},`;
+        csv += `${p.quantity},"${esc(p.barcode || '')}",${status}\n`;
     });
 
     // Summary at bottom
@@ -385,23 +386,23 @@ function renderTable(prods) {
         <tr>
             <td>
                 ${p.image
-                    ? `<img src="${p.image}" style="width:52px;height:52px;
+                    ? `<img src="${esc(p.image)}" alt="" loading="lazy" decoding="async" style="width:52px;height:52px;
                         object-fit:contain;border-radius:8px;
                         background:#f9f9f9;padding:3px;
                         border:1px solid #eee;">`
                     : `<div style="width:52px;height:52px;background:#f5f5f5;
                         border-radius:8px;display:flex;align-items:center;
-                        justify-content:center;font-size:22px;">🍱</div>`
+                        justify-content:center;font-size:14px;font-weight:700;color:#999;">${esc(String(p.product_name || '').split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase())}</div>`
                 }
             </td>
             <td style="color:#aaa;font-size:12px;">${p.product_id}</td>
-            <td style="font-weight:600;">${p.product_name}</td>
-            <td>${p.category || '<span style="color:#ccc">—</span>'}</td>
+            <td style="font-weight:600;">${esc(p.product_name)}</td>
+            <td>${p.category ? esc(p.category) : '<span style="color:#ccc">—</span>'}</td>
             <td style="font-weight:600;color:#ff0000;">
                 GHS ${parseFloat(p.price).toFixed(2)}
             </td>
             <td style="font-weight:600;">${p.quantity}</td>
-            <td style="font-size:12px;color:#aaa;">${p.barcode || '—'}</td>
+            <td style="font-size:12px;color:#aaa;">${esc(p.barcode || '—')}</td>
             <td>
                 ${p.quantity <= 0
                     ? '<span class="badge badge-out-of-stock">Out of Stock</span>'
@@ -416,7 +417,7 @@ function renderTable(prods) {
                         onclick="openEditModal(${p.product_id})">Edit</button>
                     <button class="btn btn-danger btn-sm"
                         onclick="openDeleteModal(${p.product_id},
-                        '${p.product_name}')">Delete</button>
+                        '${esc(p.product_name)}')">Delete</button>
                 </div>
             </td>
         </tr>
@@ -579,7 +580,7 @@ async function saveProduct() {
             const data = await res.json().catch(() => ({}));
             closeModal();
             loadProducts();
-            if (data.warning) alert(data.warning);
+            if (data.warning) notify(data.warning, 'error');
         } else {
             showModalError(await readErrorMessage(res));
         }
@@ -624,12 +625,12 @@ async function confirmDelete() {
         closeDeleteModal();
 
         if (data.archived) {
-            alert('⚠️ This product has sales history so it was archived instead of deleted. It will be hidden from the POS screen.');
+            notify('This product has sales history, so it was archived instead of deleted. It is now hidden from the POS screen.');
         }
 
         loadProducts();
     } catch {
-        alert('Could not delete product.');
+        notify('Could not delete product.', 'error');
     }
 }
 

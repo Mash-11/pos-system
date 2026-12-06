@@ -8,8 +8,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#ff0000">
     <link rel="stylesheet" href="css/style.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
     <script src="js/theme.js"></script>
+    <script src="js/app.js"></script>
 </head>
 <body>
 
@@ -234,7 +234,7 @@ const headers = () => ({
 document.getElementById('userAvatar').textContent = (user.username||'A')[0].toUpperCase();
 document.getElementById('userName').textContent   = user.username || 'User';
 document.getElementById('userRole').textContent   = user.role || 'staff';
-document.getElementById('welcomeMsg').textContent = `Welcome back, ${user.username}!`;
+document.getElementById('welcomeMsg').textContent = `Welcome back, ${esc(user.username)}!`;
 document.getElementById('todayDate').textContent  =
     new Date().toLocaleDateString('en-GB', {
         weekday:'long', year:'numeric', month:'long', day:'numeric'
@@ -245,57 +245,57 @@ if (user.role === 'admin') {
 }
 
 const banners = {
-    admin:   { bg:'#fff0f0', color:'#ff0000', icon:'👑', text:'Administrator — Full system access' },
-    manager: { bg:'#eaf4fb', color:'#2980b9', icon:'📊', text:'Manager — Reports, products and inventory access' }
+    admin:   { bg:'#fff0f0', color:'#ff0000', text:'Administrator: full system access' },
+    manager: { bg:'#eaf4fb', color:'#2980b9', text:'Manager: reports, products and inventory access' }
 };
 const b = banners[user.role];
 if (b) {
     document.getElementById('roleBanner').style.background = b.bg;
     document.getElementById('roleBanner').innerHTML = `
-        <span style="font-size:22px;">${b.icon}</span>
         <span style="font-size:13.5px;font-weight:600;color:${b.color};">${b.text}</span>`;
 }
 
+const ACTION_ICONS = {
+    pos: 'M9 7H6a2 2 0 00-2 2v9a2 2 0 002 2h12a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1-4H8m4 0v4m0-4a1 1 0 110 2 1 1 0 010-2z',
+    products: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10',
+    inventory: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z',
+    customers: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z',
+    reports: 'M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
+    users: 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z'
+};
 const allActions = [
-    { label:'New Sale',  icon:'🧾', href:'pos.html',       roles:['admin','manager','cashier'] },
-    { label:'Products',  icon:'📦', href:'products.html',  roles:['admin','manager'] },
-    { label:'Inventory', icon:'📊', href:'inventory.html', roles:['admin','manager'] },
-    { label:'Customers', icon:'👥', href:'customers.html', roles:['admin','manager'] },
-    { label:'Reports',   icon:'📈', href:'reports.html',   roles:['admin','manager'] },
-    { label:'Users',     icon:'🔐', href:'users.html',     roles:['admin'] },
+    { label:'New Sale',  icon:'pos',       href:'pos.html',       roles:['admin','manager','cashier'] },
+    { label:'Products',  icon:'products',  href:'products.html',  roles:['admin','manager'] },
+    { label:'Inventory', icon:'inventory', href:'inventory.html', roles:['admin','manager'] },
+    { label:'Customers', icon:'customers', href:'customers.html', roles:['admin','manager'] },
+    { label:'Reports',   icon:'reports',   href:'reports.html',   roles:['admin','manager'] },
+    { label:'Users',     icon:'users',     href:'users.html',     roles:['admin'] },
 ];
 
 document.getElementById('quickActions').innerHTML =
     allActions.filter(a => a.roles.includes(user.role)).map(a => `
-        <a href="${a.href}" style="display:flex;flex-direction:column;align-items:center;
-            gap:8px;padding:16px;background:#f9f9f9;border-radius:10px;
-            text-decoration:none;transition:all 0.2s;border:1.5px solid #ebebeb;"
-            onmouseover="this.style.borderColor='#ff0000';this.style.background='#fff0f0'"
-            onmouseout="this.style.borderColor='#ebebeb';this.style.background='#f9f9f9'">
-            <span style="font-size:26px;">${a.icon}</span>
-            <span style="font-size:12px;font-weight:600;color:#333;">${a.label}</span>
+        <a href="${a.href}" class="quick-action">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="${ACTION_ICONS[a.icon]}"/>
+            </svg>
+            <span>${a.label}</span>
         </a>`
     ).join('');
 
 async function loadStats() {
+    // Tiles, chart and recent sales load in parallel.
+    loadWeekChart();
+    loadRecentSales();
     try {
-        const salesRes = await fetch(`${API}/reports/summary?days=1`, { headers: headers() });
-        const sales    = await salesRes.json();
-        document.getElementById('todayRevenue').textContent =
-            `GHS ${parseFloat(sales.total_revenue || 0).toFixed(2)}`;
-        document.getElementById('todaySales').textContent = sales.total_sales || 0;
-
-        const prodRes  = await fetch(`${API}/products`, { headers: headers() });
-        const products = await prodRes.json();
-        document.getElementById('lowStockCount').textContent =
-            products.filter(p => p.quantity <= 5).length;
-
-        const custRes   = await fetch(`${API}/customers`, { headers: headers() });
-        const customers = await custRes.json();
-        document.getElementById('totalCustomers').textContent = customers.length;
-
-        loadWeekChart();
-        loadRecentSales();
+        const res = await fetch(`${API}/reports/overview`, { headers: headers() });
+        const o   = await res.json();
+        document.getElementById('todayRevenue').textContent   = formatMoney(o.today_revenue);
+        document.getElementById('todaySales').textContent     = o.today_sales || 0;
+        document.getElementById('lowStockCount').textContent  = (o.low_stock || 0) + (o.out_of_stock || 0);
+        document.getElementById('totalCustomers').textContent = o.customers || 0;
+        if (o.web_orders_needing_review > 0) {
+            notify(`${o.web_orders_needing_review} website order(s) need review. See Reports, Website orders.`, 'error');
+        }
     } catch (err) {
         console.log('Could not load stats:', err);
     }
@@ -303,7 +303,10 @@ async function loadStats() {
 
 async function loadWeekChart() {
     try {
-        const res  = await fetch(`${API}/reports/daily?days=7`, { headers: headers() });
+        const [res] = await Promise.all([
+            fetch(`${API}/reports/daily?days=7`, { headers: headers() }),
+            loadScript('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js')
+        ]);
         const data = await res.json();
         new Chart(document.getElementById('weekChart'), {
             type: 'bar',
@@ -334,7 +337,7 @@ async function loadWeekChart() {
 
 async function loadRecentSales() {
     try {
-        const res  = await fetch(`${API}/sales`, { headers: headers() });
+        const res  = await fetch(`${API}/sales?limit=6`, { headers: headers() });
         const data = await res.json();
         const list = document.getElementById('recentSalesList');
         if (!data.length) {
@@ -345,11 +348,11 @@ async function loadRecentSales() {
             <div style="display:flex;justify-content:space-between;align-items:center;
                 padding:10px 0;border-bottom:1px solid #f5f5f5;">
                 <div>
-                    <div style="font-weight:600;font-size:13px;">${s.username || 'Unknown'}</div>
+                    <div style="font-weight:600;font-size:13px;">${esc(s.website_order_id ? 'Website order' : (s.username || 'Unknown'))}${s.customer_name ? ' · ' + esc(s.customer_name) : ''}</div>
                     <div style="font-size:11px;color:#aaa;">${new Date(s.date).toLocaleTimeString()}</div>
                 </div>
-                <span style="font-weight:700;color:#ff0000;font-size:13px;">
-                    GHS ${parseFloat(s.total_amount).toFixed(2)}
+                <span style="font-weight:700;color:#ff0000;font-size:13px;white-space:nowrap;">
+                    ${formatMoney(s.total_amount)}
                 </span>
             </div>`
         ).join('');
@@ -363,92 +366,6 @@ function logout() {
 
 loadStats();
 </script>
-
-<!-- Bottom Navigation (Mobile) -->
-<div class="bottom-nav">
-    <div class="nav-item" onclick="location.href='pos.html'">
-        <div class="nav-icon">🏠</div>
-        <span>POS</span>
-    </div>
-    <div class="nav-item" onclick="location.href='inventory.html'">
-        <div class="nav-icon">📦</div>
-        <span>Stock</span>
-    </div>
-    <div class="nav-item" onclick="location.href='web-orders.html'">
-        <div class="nav-icon">🌐</div>
-        <span>Web</span>
-    </div>
-    <div class="nav-item active">
-        <div class="nav-icon">📊</div>
-        <span>Stats</span>
-    </div>
-</div>
-
-<style>
-/* Bottom Navigation Styles */
-.bottom-nav {
-    display: none;
-    position: fixed;
-    bottom: 20px;
-    left: 20px;
-    right: 20px;
-    background: rgba(255, 255, 255, 0.8);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    height: 70px;
-    border-radius: 25px;
-    box-shadow: 0 10px 40px rgba(0,0,0,0.1);
-    z-index: 1000;
-    justify-content: space-around;
-    align-items: center;
-    border: 1px solid rgba(255,255,255,0.2);
-    padding: 0 10px;
-}
-
-.dark-mode .bottom-nav {
-    background: rgba(20, 20, 20, 0.8);
-    border-color: rgba(255,255,255,0.05);
-}
-
-.bottom-nav .nav-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    color: #888;
-    cursor: pointer;
-    transition: all 0.2s;
-    width: 60px;
-    height: 100%;
-}
-
-.bottom-nav .nav-item.active {
-    color: var(--primary-color);
-}
-
-.bottom-nav .nav-item.active .nav-icon {
-    transform: translateY(-2px);
-}
-
-.nav-icon {
-    font-size: 20px;
-    transition: transform 0.2s;
-}
-
-.bottom-nav .nav-item span {
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-}
-
-@media (max-width: 768px) {
-    .bottom-nav {
-        display: flex;
-    }
-    .main { padding-bottom: 100px; }
-}
-</style>
 
 </body>
 </html>

@@ -12,6 +12,11 @@ router.post('/login', async (req, res) => {
         return res.status(400).json({ message: 'Username and password are required.' });
     }
 
+    if (!process.env.JWT_SECRET) {
+        console.error('[AUTH] JWT_SECRET is not configured.');
+        return res.status(500).json({ message: 'Server authentication is not configured.' });
+    }
+
     try {
         const [rows] = await db.query(
             'SELECT * FROM Users WHERE username = ?', [username]

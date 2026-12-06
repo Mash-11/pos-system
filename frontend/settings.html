@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 <script src="js/theme.js"></script>
+    <script src="js/app.js"></script>
 <body>
 
 <div class="layout">
@@ -149,7 +150,7 @@
                     <div style="margin-top:20px;padding:14px;background:#fff0f0;
                         border-radius:10px;border:1px solid #ffd5d5;">
                         <p style="font-size:12px;color:#888;line-height:1.6;margin:0;">
-                            🔐 Your account is secured with bcrypt password hashing.
+                            Your password is stored securely (bcrypt hashed).
                             All sessions expire after 8 hours automatically.
                         </p>
                     </div>
@@ -173,7 +174,7 @@
                             <span onclick="togglePass('currentPass', this)"
                                 style="position:absolute;right:12px;top:50%;
                                 transform:translateY(-50%);cursor:pointer;
-                                font-size:16px;color:#aaa;">👁</span>
+                                font-size:12px;font-weight:600;color:#888;">Show</span>
                         </div>
                     </div>
 
@@ -186,7 +187,7 @@
                             <span onclick="togglePass('newPass', this)"
                                 style="position:absolute;right:12px;top:50%;
                                 transform:translateY(-50%);cursor:pointer;
-                                font-size:16px;color:#aaa;">👁</span>
+                                font-size:12px;font-weight:600;color:#888;">Show</span>
                         </div>
                     </div>
 
@@ -199,7 +200,7 @@
                             <span onclick="togglePass('confirmPass', this)"
                                 style="position:absolute;right:12px;top:50%;
                                 transform:translateY(-50%);cursor:pointer;
-                                font-size:16px;color:#aaa;">👁</span>
+                                font-size:12px;font-weight:600;color:#888;">Show</span>
                         </div>
                     </div>
 
@@ -228,9 +229,9 @@
                         border-radius:10px;">
                         <p style="font-size:12px;color:#888;margin:0;line-height:1.7;">
                             <strong>Password requirements:</strong><br>
-                            ✓ Minimum 6 characters<br>
-                            ✓ Mix of letters and numbers recommended<br>
-                            ✓ Avoid using your username as password
+                            At least 6 characters<br>
+                            A mix of letters and numbers is recommended<br>
+                            Do not use your username as your password
                         </p>
                     </div>
                 </div>
@@ -244,17 +245,14 @@
                 </div>
                 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;">
                     <div style="padding:16px;background:#f9f9f9;border-radius:10px;text-align:center;">
-                        <div style="font-size:22px;margin-bottom:6px;">🖥️</div>
                         <div style="font-size:12px;color:#888;">Browser</div>
                         <div style="font-size:13px;font-weight:600;margin-top:4px;" id="browserInfo">—</div>
                     </div>
                     <div style="padding:16px;background:#f9f9f9;border-radius:10px;text-align:center;">
-                        <div style="font-size:22px;margin-bottom:6px;">🕐</div>
                         <div style="font-size:12px;color:#888;">Session Started</div>
                         <div style="font-size:13px;font-weight:600;margin-top:4px;" id="sessionTime">—</div>
                     </div>
                     <div style="padding:16px;background:#f9f9f9;border-radius:10px;text-align:center;">
-                        <div style="font-size:22px;margin-bottom:6px;">🔐</div>
                         <div style="font-size:12px;color:#888;">Token Status</div>
                         <div style="font-size:13px;font-weight:600;color:#27ae60;margin-top:4px;">Active</div>
                     </div>
@@ -264,7 +262,7 @@
             <!-- Danger Zone — admin only -->
             <div id="dangerZone" class="card" style="margin-top:20px;border:2px solid #c0392b;display:none;">
                 <div class="card-header">
-                    <span class="card-title" style="color:#c0392b;">&#9888; Danger Zone</span>
+                    <span class="card-title" style="color:#c0392b;">Danger Zone</span>
                 </div>
                 <div style="background:#fff5f5;border-radius:10px;padding:20px;">
                     <p style="font-size:13.5px;font-weight:600;color:#c0392b;margin-bottom:6px;">Reset All Transactional Data</p>
@@ -281,7 +279,7 @@
                     <div class="alert alert-error" id="resetError"></div>
                     <div class="alert alert-success" id="resetSuccess"></div>
                     <button class="btn btn-danger" onclick="resetAllData()" id="resetBtn">
-                        🗑 Reset All Data
+                        Reset All Data
                     </button>
                 </div>
             </div>
@@ -379,10 +377,10 @@ function togglePass(inputId, icon) {
     const input = document.getElementById(inputId);
     if (input.type === 'password') {
         input.type    = 'text';
-        icon.textContent = '🙈';
+        icon.textContent = 'Hide';
     } else {
         input.type    = 'password';
-        icon.textContent = '👁';
+        icon.textContent = 'Show';
     }
 }
 
@@ -436,7 +434,7 @@ async function changePassword() {
         const data = await res.json();
 
         if (res.ok) {
-            succEl.textContent = '✅ Password changed successfully!';
+            succEl.textContent = 'Password changed successfully.';
             succEl.classList.add('show');
             document.getElementById('currentPass').value = '';
             document.getElementById('newPass').value     = '';
@@ -482,11 +480,11 @@ async function resetAllData() {
 
     try {
         const res  = await fetch(`${API}/admin/reset-data`, {
-            method: 'POST', headers: headers()
+            method: 'POST', headers: headers(), body: JSON.stringify({ confirm: 'RESET' })
         });
         const data = await res.json();
         if (res.ok) {
-            succEl.textContent = '✅ ' + data.message;
+            succEl.textContent = data.message;
             succEl.classList.add('show');
             document.getElementById('resetConfirmInput').value = '';
         } else {
@@ -498,7 +496,7 @@ async function resetAllData() {
         errEl.classList.add('show');
     } finally {
         btn.disabled = false;
-        btn.textContent = '🗑 Reset All Data';
+        btn.textContent = 'Reset All Data';
     }
 }
 </script>

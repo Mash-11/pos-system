@@ -9,8 +9,7 @@
      <meta name="apple-mobile-web-app-capable" content="yes">
      <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
      <script src="js/theme.js"></script>
-     <script src="https://js.paystack.co/v1/inline.js"></script>
-    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="js/app.js"></script>
     <style>
         /* ── Cinematic Scanner Styles ── */
         .cinematic-overlay.open {
@@ -855,6 +854,63 @@
                 border-top: 1px solid #eee !important;
             }
         }
+
+        /* ── Product placeholder (no image) ── */
+        .product-initials {
+            width: 100%;
+            height: 100px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #f4f4f5, #e9e9eb);
+            color: #8e8e93;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+        }
+        body.dark .product-initials { background: linear-gradient(135deg, #1f1f1f, #2a2a2a); color: #777; }
+        .product-card img { width: 100%; height: 100px; object-fit: contain; border-radius: 10px; margin-bottom: 8px; background: #f9f9f9; padding: 4px; }
+        .product-card { min-width: 0; }
+        .product-name { overflow-wrap: anywhere; }
+        .products-grid { padding-bottom: 90px; }
+
+        /* ── Customer on the sale ── */
+        .customer-row { display: flex; gap: 8px; margin-bottom: 10px; }
+        .customer-row input {
+            flex: 1; min-width: 0;
+            padding: 8px 12px;
+            border: 1.5px solid #e0e0e0;
+            border-radius: var(--radius);
+            font-family: inherit; font-size: 13px;
+            outline: none;
+        }
+        .customer-row input:focus { border-color: var(--primary); }
+        .customer-chip {
+            display: none; align-items: center; justify-content: space-between; gap: 8px;
+            padding: 8px 12px; margin-bottom: 10px;
+            border-radius: var(--radius);
+            background: #f2f7ff; color: #1d4ed8; font-size: 12.5px; font-weight: 600;
+        }
+        .customer-chip.show { display: flex; }
+        .customer-chip button { background: none; border: 0; color: inherit; cursor: pointer; font-weight: 700; font-family: inherit; }
+        body.dark .customer-row input { background: #111; border-color: #333; color: #fff; }
+        body.dark .customer-chip { background: #0f1b33; color: #93b4ff; }
+
+        .icon-btn { display: inline-flex; align-items: center; justify-content: center; }
+
+        @media (max-width: 768px) {
+            .pos-right { height: 100dvh !important; }
+            .mobile-cart-fab { bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 16px) !important; right: 16px !important; width: 56px !important; height: 56px !important; }
+            .products-grid { padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 90px) !important; }
+            .pos-left { min-height: 100dvh !important; }
+            .pos-topbar { padding-top: calc(10px + env(safe-area-inset-top, 0px)) !important; }
+            .categories { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+            .categories::-webkit-scrollbar { display: none; }
+            .cat-btn { flex-shrink: 0; }
+            .product-card img, .product-initials { height: 70px !important; font-size: 20px; }
+        }
     </style>
 </head>
 <body>
@@ -913,7 +969,9 @@
     <div class="pos-right">
 
         <div class="cart-header">
-            <button class="cart-close-mobile" onclick="closeMobileCart()" title="Back">✕</button>
+            <button class="cart-close-mobile" onclick="closeMobileCart()" title="Close" aria-label="Close order">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
             <span class="cart-title">Current Order</span>
             <span class="cart-count" id="cartCount">0</span>
         </div>
@@ -929,6 +987,16 @@
         </div>
 
         <div class="cart-footer">
+
+            <!-- Customer (optional, for loyalty points) -->
+            <div class="customer-chip" id="customerChip">
+                <span id="customerChipText"></span>
+                <button type="button" onclick="clearCustomer()" aria-label="Remove customer">Remove</button>
+            </div>
+            <form class="customer-row" id="customerRow" onsubmit="findCustomer(event)">
+                <input type="tel" id="customerPhone" placeholder="Customer phone (optional)" inputmode="tel" autocomplete="off">
+                <button type="submit" class="btn btn-ghost btn-sm">Find</button>
+            </form>
 
             <!-- Discount -->
             <div class="discount-row">
@@ -960,11 +1028,11 @@
             <!-- Payment Method -->
             <div class="payment-methods">
                 <button class="pay-btn active" id="pay-cash"
-                    onclick="selectPayment('cash')">💵 Cash</button>
+                    onclick="selectPayment('cash')">Cash</button>
                 <button class="pay-btn" id="pay-mobile"
-                    onclick="selectPayment('mobile')">📱 Mobile</button>
+                    onclick="selectPayment('mobile')">Mobile Money</button>
                 <button class="pay-btn" id="pay-card"
-                    onclick="selectPayment('card')">💳 Card</button>
+                    onclick="selectPayment('card')">Card</button>
             </div>
 
             <!-- Checkout -->
@@ -981,8 +1049,8 @@
 <div class="cart-overlay-bg" id="cartOverlay" onclick="closeMobileCart()"></div>
 
 <!-- Mobile Cart FAB -->
-<button class="mobile-cart-fab" id="cartFab" onclick="openMobileCart()">
-    🛒
+<button class="mobile-cart-fab" id="cartFab" onclick="openMobileCart()" aria-label="Open current order">
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
     <span class="fab-badge" id="fabBadge" style="display:none;">0</span>
 </button>
 
@@ -1049,13 +1117,16 @@
             <div class="receipt-total-row grand">
                 <span>Change</span><span id="rChange"></span>
             </div>
+            <div class="receipt-total-row" id="rCustomerRow" style="display:none;">
+                <span>Customer</span><span id="rCustomer"></span>
+            </div>
         </div>
         <div class="receipt-footer">
             Thank you for dining with us!<br>
             Ronin Chopsticks — Where every meal is a masterpiece
         </div>
         <div class="receipt-actions">
-            <button class="btn btn-ghost w-100" onclick="printReceipt()">🖨 Print</button>
+            <button class="btn btn-ghost w-100" onclick="printReceipt()">Print</button>
             <button class="btn btn-primary w-100" onclick="newSale()">New Sale</button>
         </div>
     </div>
@@ -1136,6 +1207,7 @@ let cart           = [];
 let selectedPayment = 'cash';
 let currentSaleId  = null;
 let saleInProgress = false;
+let saleCustomer   = null;
 
 const API = '/api';
 const headers = () => ({
@@ -1146,9 +1218,10 @@ const headers = () => ({
 // ── Load Products ──
 async function loadProducts() {
     try {
-        const res  = await fetch(`${API}/products`, { headers: headers() });
+        const res  = await fetch(`${API}/products`, { headers: headers(), cache: 'no-store' });
         const data = await res.json();
-        products   = data.filter(p => !p.product_name.startsWith('[ARCHIVED]'));
+        products   = data.filter(p => !String(p.product_name).startsWith('[ARCHIVED]'))
+            .map(p => ({ ...p, price: Number(p.price) || 0, quantity: Number(p.quantity) || 0 }));
         renderProducts(products);
         renderCategories(products);
     } catch {
@@ -1164,10 +1237,8 @@ function renderCategories(prods) {
     const container = document.getElementById('categories');
     container.innerHTML = cats.map((c, i) =>
         `<button class="cat-btn ${i===0?'active':''}"
-            data-cat="${String(c).replace(/"/g, '&quot;')}"
-            onclick="filterByCategory(this.getAttribute('data-cat'), this)">
-            ${c}
-        </button>`
+            data-cat="${esc(c)}"
+            onclick="filterByCategory(this.getAttribute('data-cat'), this)">${esc(c)}</button>`
     ).join('');
 }
 
@@ -1178,16 +1249,15 @@ function renderProducts(prods) {
             padding:40px;color:#aaa;">No products found.</div>`;
         return;
     }
+    const initials = name => String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
     grid.innerHTML = prods.map(p => `
     <div class="product-card ${p.quantity <= 0 ? 'out-of-stock' : ''}"
-        onclick="${p.quantity > 0 ? `addToCart(${p.product_id})` : ''}">
+        ${p.quantity > 0 ? `onclick="addToCart(${Number(p.product_id)})" role="button" tabindex="0"` : 'aria-disabled="true"'}>
         ${p.image
-            ? `<img src="${p.image}" style="width:100%;height:100px;
-                object-fit:contain;border-radius:8px;margin-bottom:8px;
-                background:#f9f9f9;padding:4px;">`
-            : `<span class="product-emoji">🍱</span>`
+            ? `<img src="${esc(p.image)}" alt="" loading="lazy" decoding="async">`
+            : `<div class="product-initials" aria-hidden="true">${esc(initials(p.product_name))}</div>`
         }
-        <div class="product-name">${p.product_name}</div>
+        <div class="product-name">${esc(p.product_name)}</div>
         <div class="product-price">GHS ${parseFloat(p.price).toFixed(2)}</div>
         <div class="product-stock">${p.quantity > 0
             ? `${p.quantity} in stock`
@@ -1231,7 +1301,10 @@ function addToCart(productId) {
 
     const existing = cart.find(i => i.product_id === productId);
     if (existing) {
-        if (existing.qty >= product.quantity) return;
+        if (existing.qty >= product.quantity) {
+            notify(`Only ${product.quantity} of ${esc(product.product_name)} in stock.`, 'error');
+            return;
+        }
         existing.qty++;
     } else {
         cart.push({ ...product, qty: 1 });
@@ -1242,6 +1315,11 @@ function addToCart(productId) {
 function changeQty(productId, delta) {
     const item = cart.find(i => i.product_id === productId);
     if (!item) return;
+    const product = products.find(p => p.product_id === productId);
+    if (delta > 0 && product && item.qty >= product.quantity) {
+        notify(`Only ${product.quantity} of ${esc(product.product_name)} in stock.`, 'error');
+        return;
+    }
     item.qty += delta;
     if (item.qty <= 0) cart = cart.filter(i => i.product_id !== productId);
     renderCart();
@@ -1279,7 +1357,7 @@ function renderCart() {
     container.innerHTML = cart.map(item => `
         <div class="cart-item">
             <div class="cart-item-info">
-                <div class="cart-item-name">${item.product_name}</div>
+                <div class="cart-item-name">${esc(item.product_name)}</div>
                 <div class="cart-item-price">GHS ${parseFloat(item.price).toFixed(2)} each</div>
             </div>
             <div class="qty-control">
@@ -1338,14 +1416,16 @@ async function processCheckout() {
         return;
     }
 
-    if (typeof PaystackPop === 'undefined') {
-        alert('Paystack failed to load. Check your internet connection.');
+    try {
+        await loadScript('https://js.paystack.co/v1/inline.js');
+    } catch {
+        notify('Paystack could not load. Check the internet connection.', 'error');
         return;
     }
 
     const handler = PaystackPop.setup({
         key:      'pk_live_9f3d44331f42dd4f62aacb99217a8dbda5ff3606',
-        email:    'customer@ronin.com',
+        email:    (saleCustomer && saleCustomer.email) || 'customer@ronin.com',
         amount:   Math.round(total * 100),
         currency: 'GHS',
         channels: selectedPayment === 'card'
@@ -1394,7 +1474,7 @@ async function confirmCashPayment(event) {
     const btn      = document.getElementById('cashConfirmBtn');
 
     if (received < total) {
-        alert('Amount received is less than total!');
+        notify('Amount received is less than the total.', 'error');
         return;
     }
 
@@ -1420,22 +1500,15 @@ async function confirmCashPayment(event) {
 
 async function completeSale(total, amountPaid, change, paystackRef = null) {
     try {
-        const disc     = parseFloat(document.getElementById('discountInput').value) || 0;
-        const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+        const disc = parseFloat(document.getElementById('discountInput').value) || 0;
 
         const payload = {
-            items: cart.map(i => ({
-                product_id: i.product_id,
-                quantity:   i.qty,
-                price:      i.price
-            })),
-            total_amount:        total,
-            payment_method:      selectedPayment,
-            discount:            disc,
-            amount_paid:         amountPaid,
-            change_given:        change,
-            user_id:             user.user_id,
-            paystack_reference:  paystackRef
+            items: cart.map(i => ({ product_id: i.product_id, quantity: i.qty })),
+            payment_method:     selectedPayment,
+            discount:           disc,
+            amount_paid:        amountPaid,
+            customer_id:        saleCustomer ? saleCustomer.customer_id : null,
+            paystack_reference: paystackRef
         };
 
         const res  = await fetch(`${API}/sales`, {
@@ -1443,52 +1516,102 @@ async function completeSale(total, amountPaid, change, paystackRef = null) {
             headers: headers(),
             body:    JSON.stringify(payload)
         });
-
         const data = await res.json();
 
         if (res.ok) {
-            showReceipt(data.sale_id, total, subtotal, disc, amountPaid, change);
+            showReceipt(data);
             loadProducts();
         } else {
-            alert('Sale failed: ' + data.message);
+            notify('Sale failed: ' + (data.message || 'Unknown error.'), 'error');
+            if (res.status === 409) loadProducts();
         }
-
     } catch (err) {
-        alert('Could not complete sale. Check server connection.');
+        notify('Could not complete the sale. Check the connection.', 'error');
     }
 }
 
-function showReceipt(saleId, total, subtotal, disc, amountPaid, change) {
+// The receipt shows what the server actually recorded.
+function showReceipt(sale) {
     closeMobileCart();
-    const discAmt = subtotal * (disc / 100);
-    const now     = new Date();
-
-    document.getElementById('receiptDate').textContent =
-        now.toLocaleString();
-    document.getElementById('receiptId').textContent =
-        `Receipt #${saleId}`;
-    document.getElementById('receiptItems').innerHTML =
-        cart.map(i => `
+    document.getElementById('receiptDate').textContent = new Date().toLocaleString();
+    document.getElementById('receiptId').textContent   = `Receipt #${sale.sale_id}`;
+    document.getElementById('receiptItems').innerHTML  = (sale.items || []).map(i => `
             <div class="receipt-item">
-                <span>${i.product_name} x${i.qty}</span>
-                <span>GHS ${(i.price * i.qty).toFixed(2)}</span>
-            </div>`
-        ).join('');
+                <span>${esc(i.product_name)} x${i.quantity}</span>
+                <span>GHS ${(i.price * i.quantity).toFixed(2)}</span>
+            </div>`).join('');
 
-    document.getElementById('rSubtotal').textContent = `GHS ${subtotal.toFixed(2)}`;
-    document.getElementById('rDiscount').textContent = `- GHS ${discAmt.toFixed(2)}`;
-    document.getElementById('rTotal').textContent    = `GHS ${total.toFixed(2)}`;
-    document.getElementById('rMethod').textContent   = selectedPayment.toUpperCase();
-    document.getElementById('rCash').textContent     = amountPaid ? `GHS ${amountPaid.toFixed(2)}` : '—';
-    document.getElementById('rChange').textContent   = `GHS ${change.toFixed(2)}`;
+    document.getElementById('rSubtotal').textContent = `GHS ${Number(sale.subtotal).toFixed(2)}`;
+    document.getElementById('rDiscount').textContent = `- GHS ${Number(sale.discount_amount).toFixed(2)}`;
+    document.getElementById('rTotal').textContent    = `GHS ${Number(sale.total_amount).toFixed(2)}`;
+    document.getElementById('rMethod').textContent   = selectedPayment === 'mobile' ? 'MOBILE MONEY' : selectedPayment.toUpperCase();
+    document.getElementById('rCash').textContent     = `GHS ${Number(sale.amount_paid).toFixed(2)}`;
+    document.getElementById('rChange').textContent   = `GHS ${Number(sale.change_given).toFixed(2)}`;
+    const custRow = document.getElementById('rCustomerRow');
+    if (saleCustomer) {
+        custRow.style.display = '';
+        document.getElementById('rCustomer').textContent =
+            `${esc(saleCustomer.name)}${sale.points_earned ? ` (+${sale.points_earned} pts)` : ''}`;
+    } else {
+        custRow.style.display = 'none';
+    }
 
     document.getElementById('receiptModal').classList.add('open');
+}
+
+// ── Customer lookup (optional) ──
+async function findCustomer(event) {
+    if (event) event.preventDefault();
+    const phone = document.getElementById('customerPhone').value.trim();
+    if (phone.replace(/\D/g, '').length < 6) {
+        notify('Enter the customer\'s phone number.', 'error');
+        return;
+    }
+    try {
+        const res = await fetch(`${API}/customers/lookup?phone=${encodeURIComponent(phone)}`, { headers: headers() });
+        const found = await res.json();
+        if (found && found.customer_id) {
+            setCustomer(found);
+            return;
+        }
+        const name = prompt('No customer with this number yet. Enter their name to add them:');
+        if (!name || !name.trim()) return;
+        const create = await fetch(`${API}/customers`, {
+            method: 'POST', headers: headers(),
+            body: JSON.stringify({ name: name.trim(), phone })
+        });
+        const created = await create.json();
+        if (!create.ok && !created.customer_id) {
+            notify(created.message || 'Could not add the customer.', 'error');
+            return;
+        }
+        setCustomer({ customer_id: created.customer_id, name: name.trim(), phone, loyalty_points: 0 });
+        notify('Customer added.');
+    } catch {
+        notify('Could not look up the customer.', 'error');
+    }
+}
+
+function setCustomer(c) {
+    saleCustomer = c;
+    document.getElementById('customerChipText').textContent =
+        `${esc(c.name)}${c.loyalty_points ? ` · ${c.loyalty_points} pts` : ''}${c.total_orders ? ` · ${c.total_orders} visits` : ''}`;
+    document.getElementById('customerChip').classList.add('show');
+    document.getElementById('customerRow').style.display = 'none';
+}
+
+function clearCustomer() {
+    saleCustomer = null;
+    document.getElementById('customerChip').classList.remove('show');
+    document.getElementById('customerRow').style.display = '';
+    document.getElementById('customerPhone').value = '';
 }
 
 function printReceipt() { window.print(); }
 
 function newSale() {
     cart = [];
+    clearCustomer();
     document.getElementById('discountInput').value = '';
     document.getElementById('receiptModal').classList.remove('open');
     renderCart();
@@ -1516,8 +1639,15 @@ function onScanFailure(error) {
     // silently handle scan failure
 }
 
-function openScanner() {
+async function openScanner() {
     document.getElementById('scannerModal').classList.add('open');
+    try {
+        await loadScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js');
+    } catch {
+        notify('The barcode scanner could not load. Check the internet connection.', 'error');
+        closeScanner();
+        return;
+    }
     if (!html5QrcodeScanner) {
         html5QrcodeScanner = new Html5QrcodeScanner(
             "reader",
@@ -1553,92 +1683,6 @@ function closeMobileCart() {
 loadProducts();
 updateTotals();
 </script>
-
-<!-- Bottom Navigation (Mobile) -->
-<div class="bottom-nav">
-    <div class="nav-item active">
-        <div class="nav-icon">🏠</div>
-        <span>POS</span>
-    </div>
-    <div class="nav-item" onclick="location.href='inventory.html'">
-        <div class="nav-icon">📦</div>
-        <span>Stock</span>
-    </div>
-    <div class="nav-item" onclick="location.href='web-orders.html'">
-        <div class="nav-icon">🌐</div>
-        <span>Web</span>
-    </div>
-    <div class="nav-item" onclick="location.href='dashboard.html'">
-        <div class="nav-icon">📊</div>
-        <span>Stats</span>
-    </div>
-</div>
-
-<style>
-/* Bottom Navigation Styles */
-.bottom-nav {
-    display: none;
-    position: fixed;
-    bottom: 20px;
-    left: 20px;
-    right: 20px;
-    background: rgba(255, 255, 255, 0.8);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    height: 70px;
-    border-radius: 25px;
-    box-shadow: 0 10px 40px rgba(0,0,0,0.1);
-    z-index: 1000;
-    justify-content: space-around;
-    align-items: center;
-    border: 1px solid rgba(255,255,255,0.2);
-    padding: 0 10px;
-}
-
-.dark-mode .bottom-nav {
-    background: rgba(20, 20, 20, 0.8);
-    border-color: rgba(255,255,255,0.05);
-}
-
-.bottom-nav .nav-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    color: #888;
-    cursor: pointer;
-    transition: all 0.2s;
-    width: 60px;
-    height: 100%;
-}
-
-.bottom-nav .nav-item.active {
-    color: var(--primary-color);
-}
-
-.bottom-nav .nav-item.active .nav-icon {
-    transform: translateY(-2px);
-}
-
-.nav-icon {
-    font-size: 20px;
-    transition: transform 0.2s;
-}
-
-.bottom-nav .nav-item span {
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-}
-
-@media (max-width: 768px) {
-    .bottom-nav {
-        display: flex;
-    }
-    .pos-left { padding-bottom: 100px; }
-}
-</style>
 
 </body>
 </html>

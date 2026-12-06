@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 <script src="js/theme.js"></script>
+    <script src="js/app.js"></script>
 <body>
 
 <div class="layout">
@@ -375,8 +376,8 @@ function renderInventory(prods) {
         return `
         <tr>
             <td style="color:#aaa;font-size:12px;">${p.product_id}</td>
-            <td style="font-weight:600;">${p.product_name}</td>
-            <td>${p.category || '—'}</td>
+            <td style="font-weight:600;">${esc(p.product_name)}</td>
+            <td>${esc(p.category || '—')}</td>
             <td>
                 <span style="font-weight:700;font-size:15px;
                     color:${p.quantity <= 0 ? '#ff0000'
@@ -418,7 +419,7 @@ function populateProductSelect(prods) {
     sel.innerHTML = '<option value="">Select a product...</option>' +
         prods.map(p =>
             `<option value="${p.product_id}">
-                ${p.product_name} (Stock: ${p.quantity})
+                ${esc(p.product_name)} (Stock: ${p.quantity})
             </option>`
         ).join('');
 }
@@ -464,39 +465,29 @@ async function saveAdjustment() {
         return;
     }
 
-    const product = allProducts.find(p => p.product_id == productId);
-    let newQty    = product.quantity;
-
-    if (type === 'add')    newQty = product.quantity + qty;
-    if (type === 'remove') newQty = Math.max(0, product.quantity - qty);
-    if (type === 'set')    newQty = qty;
-
-    const adjustment = newQty - product.quantity;
+    const body = { product_id: Number(productId), reason: reason || 'Manual adjustment' };
+    if (type === 'set')    body.set_quantity = qty;
+    if (type === 'add')    body.adjustment = qty;
+    if (type === 'remove') body.adjustment = -qty;
 
     try {
-        await fetch(`${API}/products/${productId}`, {
-            method:  'PUT',
-            headers: headers(),
-            body:    JSON.stringify({ ...product, quantity: newQty })
-        });
-
-        await fetch(`${API}/inventory`, {
+        // One request: the server applies the change and logs it in the same transaction.
+        const res  = await fetch(`${API}/inventory`, {
             method:  'POST',
             headers: headers(),
-            body:    JSON.stringify({
-                product_id: productId,
-                adjustment,
-                reason: reason || 'Manual adjustment'
-            })
+            body:    JSON.stringify(body)
         });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || 'Failed to save adjustment.');
 
         closeModal();
+        notify(`Stock updated: ${data.before} to ${data.after}.`);
         loadInventory();
         loadHistory();
 
-    } catch {
+    } catch (e) {
         const err = document.getElementById('modalError');
-        err.textContent = 'Failed to save adjustment.';
+        err.textContent = e.message || 'Failed to save adjustment.';
         err.classList.add('show');
     }
 }
@@ -520,14 +511,14 @@ async function loadHistory() {
                 <td style="font-size:12px;color:#aaa;">
                     ${new Date(h.date).toLocaleString()}
                 </td>
-                <td style="font-weight:600;">${h.product_name || '—'}</td>
+                <td style="font-weight:600;">${esc(h.product_name || '—')}</td>
                 <td>
                     <span style="font-weight:700;
                         color:${h.adjustment >= 0 ? '#27ae60' : '#ff0000'}">
                         ${h.adjustment >= 0 ? '+' : ''}${h.adjustment}
                     </span>
                 </td>
-                <td style="color:#888;">${h.reason || '—'}</td>
+                <td style="color:#888;">${esc(h.reason || '—')}</td>
             </tr>
         `).join('');
     } catch {
@@ -544,92 +535,6 @@ loadInventory();
 loadHistory();
 </script>
 <script src="js/mobile-tables.js"></script>
-
-<!-- Bottom Navigation (Mobile) -->
-<div class="bottom-nav">
-    <div class="nav-item" onclick="location.href='pos.html'">
-        <div class="nav-icon">🏠</div>
-        <span>POS</span>
-    </div>
-    <div class="nav-item active">
-        <div class="nav-icon">📦</div>
-        <span>Stock</span>
-    </div>
-    <div class="nav-item" onclick="location.href='web-orders.html'">
-        <div class="nav-icon">🌐</div>
-        <span>Web</span>
-    </div>
-    <div class="nav-item" onclick="location.href='dashboard.html'">
-        <div class="nav-icon">📊</div>
-        <span>Stats</span>
-    </div>
-</div>
-
-<style>
-/* Bottom Navigation Styles */
-.bottom-nav {
-    display: none;
-    position: fixed;
-    bottom: 20px;
-    left: 20px;
-    right: 20px;
-    background: rgba(255, 255, 255, 0.8);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    height: 70px;
-    border-radius: 25px;
-    box-shadow: 0 10px 40px rgba(0,0,0,0.1);
-    z-index: 1000;
-    justify-content: space-around;
-    align-items: center;
-    border: 1px solid rgba(255,255,255,0.2);
-    padding: 0 10px;
-}
-
-.dark-mode .bottom-nav {
-    background: rgba(20, 20, 20, 0.8);
-    border-color: rgba(255,255,255,0.05);
-}
-
-.bottom-nav .nav-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    color: #888;
-    cursor: pointer;
-    transition: all 0.2s;
-    width: 60px;
-    height: 100%;
-}
-
-.bottom-nav .nav-item.active {
-    color: var(--primary-color);
-}
-
-.bottom-nav .nav-item.active .nav-icon {
-    transform: translateY(-2px);
-}
-
-.nav-icon {
-    font-size: 20px;
-    transition: transform 0.2s;
-}
-
-.bottom-nav .nav-item span {
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-}
-
-@media (max-width: 768px) {
-    .bottom-nav {
-        display: flex;
-    }
-    .main { padding-bottom: 100px; }
-}
-</style>
 
 </body>
 </html>

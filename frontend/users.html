@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 <script src="js/theme.js"></script>
+    <script src="js/app.js"></script>
 <body>
 
 <div class="layout">
@@ -315,7 +316,7 @@ function renderTable(users) {
                     <div class="user-avatar" style="width:32px;height:32px;font-size:12px;">
                         ${u.username[0].toUpperCase()}
                     </div>
-                    <span style="font-weight:600;">${u.username}</span>
+                    <span style="font-weight:600;">${esc(u.username)}</span>
                 </div>
             </td>
             <td>
@@ -332,7 +333,7 @@ function renderTable(users) {
             <td>
                 ${u.user_id !== user.user_id ? `
                 <button class="btn btn-danger btn-sm"
-                    onclick="openDeleteModal(${u.user_id}, '${u.username}')">
+                    onclick="openDeleteModal(${u.user_id}, '${esc(u.username)}')">
                     Delete
                 </button>` : '<span style="color:#ccc;font-size:12px;">Current user</span>'}
             </td>
@@ -413,15 +414,15 @@ async function confirmDelete() {
         });
         closeDeleteModal();
         if (res.ok) {
-            showToast(`✅ User "${username}" has been deleted successfully.`, 'success');
+            showToast(`User "${username}" has been deleted successfully.`, 'success');
             loadUsers();
         } else {
             const data = await res.json();
-            showToast(`❌ Could not delete user: ${data.message || 'Server error.'}`, 'error');
+            showToast(`Could not delete user: ${data.message || 'Server error.'}`, 'error');
         }
     } catch {
         closeDeleteModal();
-        showToast('❌ Could not connect to server. Please try again.', 'error');
+        showToast('Could not connect to the server. Please try again.', 'error');
     }
 }
 

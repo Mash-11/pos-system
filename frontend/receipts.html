@@ -73,6 +73,7 @@
     </style>
 </head>
 <script src="js/theme.js"></script>
+    <script src="js/app.js"></script>
 <body>
 
 <div class="layout">
@@ -337,7 +338,7 @@
         <div style="display:flex;gap:10px;margin-top:20px;">
             <button class="btn btn-ghost w-100"
                 onclick="printDetailReceipt()">
-                🖨 Print
+                Print
             </button>
             <button class="btn btn-primary w-100"
                 onclick="closeDetailModal()">
@@ -371,7 +372,7 @@ let currentReceipt = null;
 
 async function loadReceipts() {
     try {
-        const res  = await fetch(`${API}/sales`, { headers: headers() });
+        const res  = await fetch(`${API}/sales?limit=300`, { headers: headers() });
         allReceipts = await res.json();
         renderReceipts(allReceipts);
         updateStats(allReceipts);
@@ -400,7 +401,6 @@ function renderReceipts(receipts) {
     if (!receipts.length) {
         grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;
             padding:60px;color:#aaa;">
-            <div style="font-size:48px;margin-bottom:12px;">🧾</div>
             <p>No receipts yet. Process a sale to see receipts here.</p>
         </div>`;
         return;
@@ -427,17 +427,17 @@ function renderReceipts(receipts) {
                 <div style="display:flex;align-items:center;gap:6px;">
                     <div class="user-avatar" style="width:24px;height:24px;
                         font-size:10px;">
-                        ${(r.username||'?')[0].toUpperCase()}
+                        ${esc((r.website_order_id ? 'W' : (r.username || '?'))[0].toUpperCase())}
                     </div>
                     <span style="font-size:12px;color:#888;">
-                        ${r.username || 'Unknown'}
+                        ${esc(r.website_order_id ? 'Website order' : (r.username || 'Unknown'))}${r.customer_name ? ' · ' + esc(r.customer_name) : ''}
                     </span>
                 </div>
                 <span class="badge ${
                     r.payment_method === 'cash'   ? 'badge-success' :
                     r.payment_method === 'card'   ? 'badge-info'    :
                     'badge-warning'}">
-                    ${(r.payment_method||'—').toUpperCase()}
+                    ${esc(({ cash: 'Cash', card: 'Card', mobile: 'Mobile Money', web_paystack: 'Website (Paystack)' })[r.payment_method] || (r.payment_method || '—'))}
                 </span>
             </div>
         </div>
@@ -484,7 +484,7 @@ async function viewReceipt(saleId) {
                 <div style="display:flex;justify-content:space-between;
                     font-size:13px;padding:5px 0;
                     border-bottom:1px solid #f5f5f5;">
-                    <span>${item.product_name} x${item.quantity}</span>
+                    <span>${esc(item.product_name)} x${item.quantity}</span>
                     <span style="font-weight:600;">
                         GHS ${(item.price * item.quantity).toFixed(2)}
                     </span>
@@ -493,7 +493,7 @@ async function viewReceipt(saleId) {
 
         document.getElementById('receiptDetailModal').classList.add('open');
     } catch {
-        alert('Could not load receipt details.');
+        notify('Could not load receipt details.', 'error');
     }
 }
 
@@ -517,11 +517,11 @@ function printDetailReceipt() {
             <div class="r-center">
                 ${new Date(sale.date).toLocaleString()}
             </div>
-            <div class="r-center">Cashier: ${sale.username || '—'}</div>
+            <div class="r-center">Cashier: ${esc(sale.username || '—')}</div>
             <div class="r-line"></div>
             ${items.map(i => `
                 <div class="r-row">
-                    <span>${i.product_name}</span>
+                    <span>${esc(i.product_name)}</span>
                     <span>GHS ${parseFloat(i.price).toFixed(2)}</span>
                 </div>
                 <div class="r-row">

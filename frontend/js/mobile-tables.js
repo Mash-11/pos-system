@@ -1,11 +1,17 @@
+/* Adds data-label attributes so tables can turn into cards on phones.
+ * Batched with requestAnimationFrame so frequent re-renders stay cheap. */
 (function () {
-    function labelTables() {
-        document.querySelectorAll('table').forEach(table => {
-            const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
-            if (!headers.length) return;
+    var scheduled = false;
 
-            table.querySelectorAll('tbody tr').forEach(row => {
-                Array.from(row.children).forEach((cell, index) => {
+    function labelTables() {
+        scheduled = false;
+        document.querySelectorAll('table').forEach(function (table) {
+            var headers = Array.prototype.map.call(table.querySelectorAll('thead th'), function (th) {
+                return th.textContent.trim();
+            });
+            if (!headers.length) return;
+            table.querySelectorAll('tbody tr').forEach(function (row) {
+                Array.prototype.forEach.call(row.children, function (cell, index) {
                     if (headers[index] && !cell.hasAttribute('data-label')) {
                         cell.setAttribute('data-label', headers[index]);
                     }
@@ -14,8 +20,16 @@
         });
     }
 
-    document.addEventListener('DOMContentLoaded', labelTables);
+    function schedule() {
+        if (scheduled) return;
+        scheduled = true;
+        requestAnimationFrame(labelTables);
+    }
 
-    const observer = new MutationObserver(labelTables);
-    observer.observe(document.documentElement, { childList: true, subtree: true });
+    document.addEventListener('DOMContentLoaded', function () {
+        schedule();
+        document.querySelectorAll('tbody').forEach(function (tbody) {
+            new MutationObserver(schedule).observe(tbody, { childList: true });
+        });
+    });
 })();

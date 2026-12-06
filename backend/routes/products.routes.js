@@ -208,7 +208,17 @@ async function syncToWebsite(product, imageUrl = null) {
 router.get('/', async (req, res) => {
     try {
         cachePublicInventory(res);
-        const [rows] = await db.query('SELECT product_id, product_name, category, price, quantity, barcode, image, website_product_id FROM Products ORDER BY product_name ASC');
+        // Inline (base64) images are served from their own cacheable URL instead of
+        // being embedded here: that keeps this list a few KB instead of several MB.
+        const [rows] = await db.query(
+            `SELECT product_id, product_name, category, price, quantity, barcode, website_product_id,
+                    CASE
+                        WHEN image LIKE 'data:%' THEN CONCAT('/api/products/', product_id, '/image?v=', CRC32(image))
+                        ELSE image
+                    END AS image
+             FROM Products
+             ORDER BY product_name ASC`
+        );
         const enriched = rows.map(row => ({
             ...row,
             stock: row.quantity
@@ -230,6 +240,26 @@ router.get('/stock', async (req, res) => {
         res.json(rows);
     } catch (err) {
         res.status(500).json({ message: 'Server error.' });
+    }
+});
+
+// GET /products/:id/image - serves an inline (base64) product image as a real,
+// browser-cacheable image file.
+router.get('/:id/image', async (req, res) => {
+    try {
+        const [[row]] = await db.query('SELECT image FROM Products WHERE product_id = ?', [req.params.id]);
+        const image = row && row.image ? String(row.image) : '';
+        if (!image) return res.status(404).end();
+        if (/^https?:\/\//i.test(image) || image.startsWith('/')) return res.redirect(302, image);
+
+        const match = image.match(/^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i);
+        if (!match) return res.status(404).end();
+        res.set('Content-Type', match[1]);
+        res.set('Cache-Control', 'public, max-age=86400, s-maxage=604800, immutable');
+        res.send(Buffer.from(match[2], 'base64'));
+    } catch (err) {
+        console.error('[PRODUCT IMAGE]', err.message);
+        res.status(500).end();
     }
 });
 
@@ -410,11 +440,16 @@ router.put('/:id', uploadProductImage, async (req, res) => {
         }
         let imageForWebsite = imageValueForWebsite(image);
         let warning = null;
+        const [[existing]] = await db.query('SELECT quantity FROM Products WHERE product_id = ?', [req.params.id]);
+        if (!existing) return res.status(404).json({ message: 'Product not found.' });
+        const previousQuantity = Number(existing.quantity) || 0;
         const product = {
             product_name,
             category: category || null,
             price: toNumber(price),
-            quantity: Math.max(0, Math.floor(toNumber(quantity))),
+            quantity: (quantity === undefined || quantity === null || quantity === '')
+                ? previousQuantity
+                : Math.max(0, Math.floor(toNumber(quantity))),
             barcode: barcode || null,
             image
         };
@@ -447,6 +482,13 @@ router.put('/:id', uploadProductImage, async (req, res) => {
                  WHERE product_id = ?`,
                 [product.product_name, product.category, product.price, product.quantity, product.barcode, req.params.id]
             );
+        }
+
+        if (product.quantity !== previousQuantity) {
+            await db.query(
+                'INSERT INTO Inventory (product_id, adjustment, reason) VALUES (?, ?, ?)',
+                [req.params.id, product.quantity - previousQuantity, `Quantity edited on Products page${req.user ? ` (by ${req.user.username})` : ''}`]
+            ).catch(err => console.error('[PRODUCTS PUT] inventory log failed:', err.message));
         }
 
         if (product_name && price) {
@@ -486,6 +528,8 @@ router.delete('/:id', async (req, res) => {
             );
             res.json({ message: 'Product archived.', archived: true });
         } else {
+            // Stock history of a never-sold product would otherwise block the delete.
+            await db.query('DELETE FROM Inventory WHERE product_id = ?', [req.params.id]);
             await db.query('DELETE FROM Products WHERE product_id = ?', [req.params.id]);
             res.json({ message: 'Product deleted successfully.', archived: false });
         }

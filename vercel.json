@@ -1,34 +1,61 @@
 {
   "version": 2,
   "builds": [
-    { "src": "backend/server.js", "use": "@vercel/node" },
-    { "src": "frontend/**/*", "use": "@vercel/static" }
+    {
+      "src": "backend/server.js",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "frontend/**/*",
+      "use": "@vercel/static"
+    }
   ],
   "routes": [
     {
       "src": "/api/reports/site-stats(/.*)?",
       "dest": "backend/server.js",
-      "headers": { "Cache-Control": "public, max-age=300, s-maxage=600, stale-while-revalidate=1200" }
+      "headers": {
+        "Cache-Control": "public, max-age=300, s-maxage=600, stale-while-revalidate=1200"
+      }
     },
     {
-      "src": "/api/products(/.*)?",
+      "src": "/api/products/\\d+/image",
       "dest": "backend/server.js",
-      "headers": { "Cache-Control": "public, max-age=120, s-maxage=300, stale-while-revalidate=600" }
+      "headers": {
+        "Cache-Control": "public, max-age=86400, s-maxage=604800, immutable"
+      }
     },
     {
       "src": "/api/(.*)",
       "dest": "backend/server.js",
-      "headers": { "Cache-Control": "no-store, must-revalidate" }
+      "headers": {
+        "Cache-Control": "no-store, must-revalidate"
+      }
     },
     {
       "src": "/uploads/(.*)",
       "dest": "frontend/uploads/$1",
-      "headers": { "Cache-Control": "public, max-age=31536000, immutable" }
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      }
     },
     {
-      "src": "/(.*\\.(js|css|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|otf))",
+      "src": "/(images/.*\\.(png|jpg|jpeg|gif|webp|svg|ico))",
       "dest": "frontend/$1",
-      "headers": { "Cache-Control": "public, max-age=31536000, immutable" }
+      "headers": {
+        "Cache-Control": "public, max-age=2592000"
+      }
+    },
+    {
+      "src": "/(.*\\.(js|css|woff|woff2|ttf|otf))",
+      "dest": "frontend/$1",
+      "headers": {
+        "Cache-Control": "public, max-age=0, must-revalidate"
+      }
+    },
+    {
+      "src": "/",
+      "dest": "frontend/index.html"
     },
     {
       "src": "/(.*)",

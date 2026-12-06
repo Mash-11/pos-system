@@ -2,9 +2,13 @@ const express = require('express');
 const router  = express.Router();
 const bcrypt  = require('bcryptjs');
 const db      = require('../config/db');
+const { requireRole } = require('../middleware/auth');
+
+const adminOnly = requireRole('admin');
+const ROLES = ['admin', 'manager', 'cashier'];
 
 // GET all users — admin only
-router.get('/', async (req, res) => {
+router.get('/', adminOnly, async (req, res) => {
     try {
         const [rows] = await db.query(
             'SELECT user_id, username, role, created_at FROM Users ORDER BY created_at DESC'
@@ -16,10 +20,16 @@ router.get('/', async (req, res) => {
 });
 
 // POST add user — admin only
-router.post('/', async (req, res) => {
+router.post('/', adminOnly, async (req, res) => {
     const { username, password, role } = req.body;
     if (!username || !password || !role) {
         return res.status(400).json({ message: 'All fields are required.' });
+    }
+    if (!ROLES.includes(role)) {
+        return res.status(400).json({ message: 'Role must be admin, manager or cashier.' });
+    }
+    if (String(password).length < 6) {
+        return res.status(400).json({ message: 'Password must be at least 6 characters.' });
     }
     try {
         const hash = await bcrypt.hash(password, 10);
@@ -37,7 +47,10 @@ router.post('/', async (req, res) => {
 });
 
 // DELETE user — admin only
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', adminOnly, async (req, res) => {
+    if (Number(req.params.id) === Number(req.user.user_id)) {
+        return res.status(400).json({ message: 'You cannot delete your own account.' });
+    }
     try {
         await db.query('DELETE FROM Users WHERE user_id = ?', [req.params.id]);
         res.json({ message: 'User deleted.' });
@@ -50,10 +63,15 @@ router.delete('/:id', async (req, res) => {
 });
 // POST change password — any logged in user
 router.post('/change-password', async (req, res) => {
-    const { user_id, current_password, new_password } = req.body;
+    const { current_password, new_password } = req.body;
+    // Staff can only change their own password; the user id comes from the login token.
+    const user_id = req.user.user_id;
 
-    if (!user_id || !current_password || !new_password) {
+    if (!current_password || !new_password) {
         return res.status(400).json({ message: 'All fields are required.' });
+    }
+    if (String(new_password).length < 6) {
+        return res.status(400).json({ message: 'New password must be at least 6 characters.' });
     }
 
     try {

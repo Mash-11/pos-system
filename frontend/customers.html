@@ -9,6 +9,7 @@
     <meta name="theme-color" content="#ff0000">
     <link rel="stylesheet" href="css/style.css">
     <script src="js/theme.js"></script>
+    <script src="js/app.js"></script>
 </head>
 <body>
 
@@ -107,9 +108,8 @@
         <div class="topbar">
             <span class="topbar-title">Customer Management</span>
             <div class="topbar-right">
-                <button class="btn btn-primary" onclick="openAddModal()">
-                    + Add Customer
-                </button>
+                <button class="btn btn-ghost" onclick="exportCustomers()">Export CSV</button>
+                <button class="btn btn-primary" onclick="openAddModal()">Add Customer</button>
                 <button id="themeToggle" onclick="toggleTheme()"
                     style="background:none;border:1.5px solid #e0e0e0;
                     border-radius:8px;padding:7px 10px;cursor:pointer;
@@ -155,8 +155,19 @@
                         </svg>
                     </div>
                     <div class="stat-info">
-                        <div class="stat-value" id="topCustomer">—</div>
-                        <div class="stat-label">Top Customer</div>
+                        <div class="stat-value" id="topCustomer">0</div>
+                        <div class="stat-label">Repeat Buyers</div>
+                    </div>
+                </div>
+            <div class="stat-card" style="grid-column:auto;">
+                    <div class="stat-icon orange">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/>
+                        </svg>
+                    </div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="webCustomers">0</div>
+                        <div class="stat-label">From Website</div>
                     </div>
                 </div>
             </div>
@@ -164,25 +175,32 @@
             <div class="card">
                 <div class="card-header">
                     <span class="card-title">All Customers</span>
+                    <select class="form-control" id="customerFilter" style="width:auto;" onchange="applyFilters()" aria-label="Filter customers">
+                        <option value="all">All customers</option>
+                        <option value="website">Website buyers</option>
+                        <option value="in_store">In-store</option>
+                        <option value="repeat">Repeat buyers</option>
+                        <option value="inactive">No purchase in 60 days</option>
+                    </select>
                     <div class="search-bar">
                         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                         </svg>
-                        <input type="text" placeholder="Search customers..."
-                            oninput="searchCustomers(this.value)">
+                        <input type="text" id="customerSearch" placeholder="Search name, phone or email"
+                            oninput="applyFilters()">
                     </div>
                 </div>
                 <div class="table-wrap">
                     <table>
                         <thead>
                             <tr>
-                                <th>#</th>
-                                <th>Name</th>
-                                <th>Phone</th>
-                                <th>Email</th>
-                                <th>Address</th>
-                                <th>Loyalty Points</th>
+                                <th>Customer</th>
+                                <th>Contact</th>
+                                <th>Orders</th>
+                                <th>Total Spent</th>
+                                <th>Last Purchase</th>
+                                <th>Points</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -232,6 +250,10 @@
                 placeholder="e.g. Kumasi, Ashanti">
         </div>
         <div class="form-group">
+            <label class="form-label">Notes</label>
+            <input type="text" id="cNotes" class="form-control" placeholder="e.g. Prefers spicy, birthday in May">
+        </div>
+        <div class="form-group">
             <label class="form-label">Loyalty Points</label>
             <input type="number" id="cPoints" class="form-control"
                 placeholder="0" min="0" value="0">
@@ -240,6 +262,17 @@
             <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
             <button class="btn btn-primary" onclick="saveCustomer()">Save Customer</button>
         </div>
+    </div>
+</div>
+
+<!-- Purchase History Modal -->
+<div class="modal-overlay" id="historyModal">
+    <div class="modal" style="max-width:640px;">
+        <div class="modal-header">
+            <span class="modal-title" id="historyTitle">Purchase History</span>
+            <button class="modal-close" onclick="document.getElementById('historyModal').classList.remove('open')" aria-label="Close">&times;</button>
+        </div>
+        <div id="historyBody" style="font-size:13px;"></div>
     </div>
 </div>
 
@@ -285,7 +318,8 @@ async function loadCustomers() {
     try {
         const res    = await fetch(`${API}/customers`, { headers: headers() });
         allCustomers = await res.json();
-        renderTable(allCustomers);
+        if (!Array.isArray(allCustomers)) allCustomers = [];
+        applyFilters();
         updateStats(allCustomers);
     } catch {
         document.getElementById('customersTable').innerHTML =
@@ -305,57 +339,137 @@ function updateStats(customers) {
         top ? top.name.split(' ')[0] : '—';
 }
 
+const canDelete = ['admin', 'manager'].includes(user.role);
+const DAY = 86400000;
+
+function fmtDate(value) {
+    if (!value) return 'Never';
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? 'Never' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 function renderTable(customers) {
     const tbody = document.getElementById('customersTable');
     if (!customers.length) {
         tbody.innerHTML = `<tr><td colspan="7"
             style="text-align:center;padding:40px;color:#aaa;">
-            No customers yet. Add your first customer!
+            No customers match.
         </td></tr>`;
         return;
     }
     tbody.innerHTML = customers.map(c => `
         <tr>
-            <td style="color:#aaa;font-size:12px;">${c.customer_id}</td>
             <td>
-                <div style="display:flex;align-items:center;gap:10px;">
-                    <div class="user-avatar" style="width:32px;height:32px;
-                        font-size:12px;flex-shrink:0;">
-                        ${c.name[0].toUpperCase()}
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    <div class="user-avatar" style="width:32px;height:32px;font-size:12px;flex-shrink:0;">
+                        ${esc((c.name || '?').charAt(0).toUpperCase())}
                     </div>
-                    <span style="font-weight:600;">${c.name}</span>
+                    <div style="min-width:0;">
+                        <div style="font-weight:600;">${esc(c.name)}</div>
+                        ${c.source === 'website' || Number(c.website_orders) > 0
+                            ? '<span class="badge badge-info">Website</span>'
+                            : '<span class="badge badge-gray">In-store</span>'}
+                    </div>
                 </div>
             </td>
-            <td>${c.phone || '—'}</td>
-            <td style="color:#2980b9;">${c.email || '—'}</td>
-            <td style="color:#888;">${c.address || '—'}</td>
             <td>
-                <span style="background:#fff0f0;color:#ff0000;
-                    padding:3px 10px;border-radius:20px;
-                    font-size:12px;font-weight:700;">
-                    ${c.loyalty_points || 0} pts
-                </span>
+                <div>${esc(c.phone || '—')}</div>
+                <div style="color:#888;font-size:12px;">${esc(c.email || '')}</div>
             </td>
+            <td style="font-weight:700;">${Number(c.total_orders) || 0}</td>
+            <td style="font-weight:700;color:var(--primary);">${formatMoney(c.total_spent)}</td>
+            <td>${fmtDate(c.last_purchase)}</td>
+            <td><span class="badge badge-danger">${Number(c.loyalty_points) || 0} pts</span></td>
             <td>
-                <div style="display:flex;gap:6px;">
-                    <button class="btn btn-ghost btn-sm"
-                        onclick="openEditModal(${c.customer_id})">Edit</button>
-                    <button class="btn btn-danger btn-sm"
-                        onclick="openDeleteModal(${c.customer_id},
-                        '${c.name}')">Delete</button>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button class="btn btn-ghost btn-sm" onclick="openHistory(${Number(c.customer_id)})">History</button>
+                    <button class="btn btn-ghost btn-sm" onclick="openEditModal(${Number(c.customer_id)})">Edit</button>
+                    ${canDelete ? `<button class="btn btn-danger btn-sm" onclick="openDeleteModal(${Number(c.customer_id)})">Delete</button>` : ''}
                 </div>
             </td>
         </tr>
     `).join('');
 }
 
-function searchCustomers(q) {
-    const filtered = allCustomers.filter(c =>
-        c.name.toLowerCase().includes(q.toLowerCase()) ||
-        (c.phone && c.phone.includes(q)) ||
-        (c.email && c.email.toLowerCase().includes(q.toLowerCase()))
-    );
-    renderTable(filtered);
+function updateStats(customers) {
+    document.getElementById('totalCustomers').textContent = customers.length;
+    document.getElementById('totalPoints').textContent =
+        customers.reduce((s, c) => s + (Number(c.loyalty_points) || 0), 0).toLocaleString();
+    document.getElementById('topCustomer').textContent =
+        customers.filter(c => Number(c.total_orders) > 1).length;
+    document.getElementById('webCustomers').textContent =
+        customers.filter(c => c.source === 'website' || Number(c.website_orders) > 0).length;
+}
+
+function filteredCustomers() {
+    const q = (document.getElementById('customerSearch').value || '').trim().toLowerCase();
+    const digits = q.replace(/\D/g, '');
+    const filter = document.getElementById('customerFilter').value;
+    const now = Date.now();
+    return allCustomers.filter(c => {
+        if (q && !(
+            String(c.name || '').toLowerCase().includes(q) ||
+            String(c.email || '').toLowerCase().includes(q) ||
+            (digits && String(c.phone || '').replace(/\D/g, '').includes(digits))
+        )) return false;
+        if (filter === 'website') return c.source === 'website' || Number(c.website_orders) > 0;
+        if (filter === 'in_store') return c.source !== 'website' && !Number(c.website_orders);
+        if (filter === 'repeat') return Number(c.total_orders) > 1;
+        if (filter === 'inactive') return !c.last_purchase || now - new Date(c.last_purchase).getTime() > 60 * DAY;
+        return true;
+    });
+}
+
+function applyFilters() { renderTable(filteredCustomers()); }
+function searchCustomers() { applyFilters(); }
+
+function exportCustomers() {
+    const rows = filteredCustomers();
+    const head = ['Name', 'Phone', 'Email', 'Address', 'Source', 'Orders', 'Total Spent (GHS)', 'First Purchase', 'Last Purchase', 'Loyalty Points', 'Notes'];
+    const cell = v => {
+        let t = String(v === null || v === undefined ? '' : v);
+        if (/^[=+\-@]/.test(t)) t = "'" + t;
+        return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+    };
+    const lines = [head.map(cell).join(',')].concat(rows.map(c => [
+        c.name, c.phone, c.email, c.address,
+        c.source === 'website' || Number(c.website_orders) > 0 ? 'Website' : 'In-store',
+        Number(c.total_orders) || 0, (Number(c.total_spent) || 0).toFixed(2),
+        c.first_purchase ? fmtDate(c.first_purchase) : '', c.last_purchase ? fmtDate(c.last_purchase) : '',
+        Number(c.loyalty_points) || 0, c.notes
+    ].map(cell).join(',')));
+    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `ronin-customers-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function openHistory(id) {
+    const c = allCustomers.find(x => Number(x.customer_id) === id);
+    document.getElementById('historyTitle').textContent = c ? `${c.name}: purchase history` : 'Purchase history';
+    const body = document.getElementById('historyBody');
+    body.innerHTML = '<p style="color:#888;padding:12px 0;">Loading...</p>';
+    document.getElementById('historyModal').classList.add('open');
+    try {
+        const res = await fetch(`${API}/customers/${id}/history`, { headers: headers() });
+        const rows = await res.json();
+        if (!rows.length) { body.innerHTML = '<p style="color:#888;padding:12px 0;">No purchases recorded yet.</p>'; return; }
+        body.innerHTML = rows.map(r => `
+            <div style="display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #f0f0f0;">
+                <div style="min-width:0;">
+                    <div style="font-weight:600;">${new Date(r.date).toLocaleString('en-GB')}
+                        <span class="badge ${r.website_order_id ? 'badge-info' : 'badge-gray'}" style="margin-left:6px;">${r.website_order_id ? 'Website' : 'In-store'}</span></div>
+                    <div style="color:#888;font-size:12px;overflow-wrap:anywhere;">${esc(r.items || '')}</div>
+                </div>
+                <div style="font-weight:700;white-space:nowrap;">${formatMoney(r.total_amount)}</div>
+            </div>`).join('');
+    } catch {
+        body.innerHTML = '<p style="color:#c0392b;padding:12px 0;">Could not load history.</p>';
+    }
 }
 
 function openAddModal() {
@@ -366,6 +480,7 @@ function openAddModal() {
     document.getElementById('cEmail').value   = '';
     document.getElementById('cAddress').value = '';
     document.getElementById('cPoints').value  = '0';
+    document.getElementById('cNotes').value   = '';
     document.getElementById('modalError').classList.remove('show');
     document.getElementById('customerModal').classList.add('open');
 }
@@ -380,6 +495,7 @@ function openEditModal(id) {
     document.getElementById('cEmail').value   = c.email || '';
     document.getElementById('cAddress').value = c.address || '';
     document.getElementById('cPoints').value  = c.loyalty_points || 0;
+    document.getElementById('cNotes').value   = c.notes || '';
     document.getElementById('modalError').classList.remove('show');
     document.getElementById('customerModal').classList.add('open');
 }
@@ -394,6 +510,7 @@ async function saveCustomer() {
     const email   = document.getElementById('cEmail').value.trim();
     const address = document.getElementById('cAddress').value.trim();
     const points  = document.getElementById('cPoints').value;
+    const notes   = document.getElementById('cNotes').value.trim();
 
     if (!name) {
         const err = document.getElementById('modalError');
@@ -407,7 +524,7 @@ async function saveCustomer() {
         const method = editingId ? 'PUT' : 'POST';
         const res    = await fetch(url, {
             method, headers: headers(),
-            body: JSON.stringify({ name, phone, email, address, loyalty_points: points })
+            body: JSON.stringify({ name, phone, email, address, loyalty_points: points, notes })
         });
         if (res.ok) { closeModal(); loadCustomers(); }
         else {
@@ -423,9 +540,10 @@ async function saveCustomer() {
     }
 }
 
-function openDeleteModal(id, name) {
+function openDeleteModal(id) {
     deletingId = id;
-    document.getElementById('deleteCustomerName').textContent = name;
+    const c = allCustomers.find(x => Number(x.customer_id) === id);
+    document.getElementById('deleteCustomerName').textContent = c ? c.name : 'this customer';
     document.getElementById('deleteModal').classList.add('open');
 }
 
@@ -435,12 +553,14 @@ function closeDeleteModal() {
 
 async function confirmDelete() {
     try {
-        await fetch(`${API}/customers/${deletingId}`, {
+        const res = await fetch(`${API}/customers/${deletingId}`, {
             method: 'DELETE', headers: headers()
         });
+        if (!res.ok) throw new Error();
         closeDeleteModal();
+        notify('Customer deleted. Their past sales are kept.');
         loadCustomers();
-    } catch { alert('Could not delete customer.'); }
+    } catch { notify('Could not delete customer.', 'error'); }
 }
 
 function logout() {
