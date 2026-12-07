@@ -11,11 +11,11 @@ async function reset() {
     await db.query('UPDATE Users SET password_hash = ? WHERE username = ?', [managerHash, 'manager']);
     await db.query('UPDATE Users SET password_hash = ? WHERE username = ?', [cashierHash, 'cashier']);
 
-    console.log('✅ All passwords reset successfully!');
+    console.log('All passwords reset successfully!');
     console.log('admin    → admin123');
     console.log('manager  → manager123');
     console.log('cashier  → cashier123');
     process.exit();
 }
 
-reset();
+reset();

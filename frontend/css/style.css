@@ -267,13 +267,11 @@ svg.ic { flex-shrink: 0; }
 .btn svg { width: 16px; height: 16px; }
 .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 1px 0 rgba(255,255,255,0.12) inset; }
 .btn-primary:hover { background: var(--accent-hover); }
-.btn-ghost, .btn-outline { background: var(--surface); color: var(--text); border-color: var(--border); }
-.btn-ghost:hover, .btn-outline:hover { background: var(--surface-2); border-color: var(--border-strong); }
-.btn-success { background: var(--success); color: #fff; }
+.btn-ghost { background: var(--surface); color: var(--text); border-color: var(--border); }
+.btn-ghost:hover { background: var(--surface-2); border-color: var(--border-strong); }
 .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
 .btn-danger:hover { background: var(--danger); color: #fff; }
 .btn-sm { height: 30px; padding: 0 11px; font-size: 12.5px; }
-.btn-lg { height: 44px; padding: 0 20px; font-size: 15px; }
 .btn-full, .w-100 { width: 100%; }
 
 /* ── Forms ── */
@@ -383,12 +381,6 @@ tbody tr:last-child td { border-bottom: none; }
 
 /* ── Utilities ── */
 .flex { display: flex; }
-.flex-center { display: flex; align-items: center; }
-.gap-8 { gap: 8px; } .gap-12 { gap: 12px; } .gap-16 { gap: 16px; }
-.mt-16 { margin-top: 16px; } .mt-24 { margin-top: 24px; } .mb-16 { margin-bottom: 16px; }
-.text-muted { color: var(--text-3); }
-.text-right { text-align: right; }
-.fw-700 { font-weight: 700; }
 .muted { color: var(--text-3); }
 .empty-state { padding: 36px 12px; text-align: center; color: var(--text-3); font-size: 13.5px; }
 
