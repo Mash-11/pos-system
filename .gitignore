@@ -33,3 +33,7 @@ yarn-error.log*
 .idea/
 *.swp
 *.swo
+
+# Database migration: local credentials and data backups
+backend/tools/migrate.env
+backend/backups/
