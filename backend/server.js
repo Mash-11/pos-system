@@ -42,6 +42,20 @@ app.use('/api', async (req, res, next) => {
     }
 });
 
+// Stock changes are pushed to the website (live stock and restock emails).
+// Hold every write reply until those pushes finish, because Vercel freezes the
+// function the moment it responds and the push would otherwise be lost.
+const { flushSyncsNow } = require('./utils/websiteSync');
+app.use('/api', (req, res, next) => {
+    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+    const sendJson = res.json.bind(res);
+    res.json = (body) => {
+        flushSyncsNow().catch(() => {}).finally(() => sendJson(body));
+        return res;
+    };
+    next();
+});
+
 app.get('/api/health', (req, res) => {
     res.json({ message: 'POS server is running!' });
 });

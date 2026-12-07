@@ -9,6 +9,7 @@ const SYNC_DEBOUNCE_MS = 400;
 // Keep connections alive across sync calls to avoid repeated TLS handshakes.
 const agent = new https.Agent({ keepAlive: true, maxSockets: 10 });
 const pendingSyncs = new Map();
+const inFlight = new Set();
 let flushTimer = null;
 
 function syncHeaders(data) {
@@ -67,15 +68,15 @@ function postToWebsite(payload) {
 function flushPendingSyncs() {
     if (pendingSyncs.size === 0) {
         flushTimer = null;
-        return;
+        return Promise.resolve();
     }
 
     const payloads = Array.from(pendingSyncs.values());
     pendingSyncs.clear();
     flushTimer = null;
 
-    payloads.forEach((payload) => {
-        postToWebsite(payload)
+    const jobs = payloads.map((payload) => {
+        const job = postToWebsite(payload)
             .then(async (result) => {
                 const websiteProductId = result.body?.websiteProductId;
                 if (websiteProductId && payload.posProductId) {
@@ -90,7 +91,30 @@ function flushPendingSyncs() {
                 const label = payload.productName || 'unknown';
                 console.error(`[ERROR] Website Sync Error for "${label}":`, error.message);
             });
+        inFlight.add(job);
+        job.finally(() => inFlight.delete(job));
+        return job;
     });
+    return Promise.allSettled(jobs);
+}
+
+/**
+ * Sends every queued sync right away and waits for them (and any already
+ * running) to finish. On Vercel the function is frozen as soon as it responds,
+ * so a write request must call this before replying or the website never hears
+ * about the change (this is what made restock emails late or missing).
+ * @param {number} maxWaitMs - stop waiting after this long; the reply still goes out.
+ */
+function flushSyncsNow(maxWaitMs = 6000) {
+    if (flushTimer) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+    }
+    flushPendingSyncs();
+    if (inFlight.size === 0) return Promise.resolve();
+    const all = Promise.allSettled(Array.from(inFlight));
+    const cap = new Promise(resolve => setTimeout(resolve, maxWaitMs).unref?.());
+    return Promise.race([all, cap]);
 }
 
 function queueSync(payload) {
@@ -139,4 +163,4 @@ function syncStockToWebsite(productName, stock, websiteProductId = null, posProd
     queueSync({ productName, stock, websiteProductId, posProductId });
 }
 
-module.exports = { syncProductToWebsite, syncStockToWebsite, _pendingSyncs: pendingSyncs, _flushPendingSyncs: flushPendingSyncs };
+module.exports = { syncProductToWebsite, syncStockToWebsite, flushSyncsNow, _pendingSyncs: pendingSyncs, _flushPendingSyncs: flushPendingSyncs };
