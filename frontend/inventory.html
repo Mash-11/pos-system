@@ -6,11 +6,11 @@
     <title>Ronin Chopsticks — Inventory</title>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#ff0000">
-    <link rel="stylesheet" href="css/style.css">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="stylesheet" href="css/style.css?v=2">
 </head>
-<script src="js/theme.js"></script>
-    <script src="js/app.js"></script>
+<script src="js/theme.js?v=2"></script>
+    <script src="js/app.js?v=2"></script>
 <body>
 
 <div class="layout">
@@ -19,57 +19,36 @@
     <aside class="sidebar">
         <div class="sidebar-logo">
             <img src="images/logo-circle.png" alt="Logo">
-            <span>Ronin<br>Chopsticks</span>
+            <span>Ronin Chopsticks</span>
         </div>
         <nav class="sidebar-nav">
             <p class="nav-label">Main Menu</p>
             <a href="dashboard.html" class="nav-item">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
-                </svg>
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
                 Dashboard
             </a>
             <a href="pos.html" class="nav-item">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M9 7H6a2 2 0 00-2 2v9a2 2 0 002 2h12a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1-4H8m4 0v4m0-4a1 1 0 110 2 1 1 0 010-2z"/>
-                </svg>
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
                 POS Terminal
             </a>
             <a href="products.html" class="nav-item">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10"/>
-                </svg>
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="m7.5 4.27 9 5.15"/></svg>
                 Products
             </a>
             <a href="inventory.html" class="nav-item active">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                </svg>
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>
                 Inventory
             </a>
             <a href="customers.html" class="nav-item">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
-                </svg>
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 Customers
             </a>
             <a href="reports.html" class="nav-item">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                </svg>
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
                 Reports
             </a>
             <a href="receipts.html" class="nav-item">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                </svg>
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/></svg>
                 Receipts
             </a>
         </nav>
@@ -80,26 +59,13 @@
                     <div class="user-name" id="userName">Admin</div>
                     <div class="user-role" id="userRole">admin</div>
                 </div>
-                <a href="settings.html" style="color:#888;display:flex;
+                <a href="settings.html" style="color:var(--text-2);display:flex;
                     align-items:center;padding:4px;transition:color 0.2s;
                     text-decoration:none;" title="Settings">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                        width="18" height="18">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                    </svg>
+                    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
                 </a>
                 <button class="btn-logout" onclick="logout()" title="Logout">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                        width="18" height="18">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-                    </svg>
+                    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
                 </button>
             </div>
         </div>
@@ -115,7 +81,7 @@
                 </button>
             </div>
             <button id="themeToggle" onclick="toggleTheme()"
-                style="background:none;border:1.5px solid #e0e0e0;
+                style="background:none;border:1.5px solid var(--border);
                 border-radius:8px;padding:7px 10px;cursor:pointer;
                 display:flex;align-items:center;color:var(--gray-dark);
                 transition:all 0.2s;"
@@ -129,11 +95,7 @@
             <div class="stats-grid" style="grid-template-columns:repeat(5,1fr);">
                 <div class="stat-card">
                     <div class="stat-icon green">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            width="22" height="22">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                stroke-width="2" d="M5 13l4 4L19 7"/>
-                        </svg>
+                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                     </div>
                     <div class="stat-info">
                         <div class="stat-value" id="totalItems">0</div>
@@ -142,12 +104,7 @@
                 </div>
                 <div class="stat-card">
                     <div class="stat-icon orange">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            width="22" height="22">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M12 9v2m0 4h.01M12 3a9 9 0 100 18A9 9 0 0012 3z"/>
-                        </svg>
+                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
                     </div>
                     <div class="stat-info">
                         <div class="stat-value" id="lowStockCount">0</div>
@@ -156,11 +113,7 @@
                 </div>
                 <div class="stat-card">
                     <div class="stat-icon red">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            width="22" height="22">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                        </svg>
+                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                     </div>
                     <div class="stat-info">
                         <div class="stat-value" id="outOfStock">0</div>
@@ -169,12 +122,7 @@
                 </div>
                 <div class="stat-card">
                     <div class="stat-icon blue">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            width="22" height="22">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/>
-                        </svg>
+                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true"><path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/></svg>
                     </div>
                     <div class="stat-info">
                         <div class="stat-value" id="totalStock">0</div>
@@ -183,12 +131,7 @@
                 </div>
                 <div class="stat-card">
                     <div class="stat-icon green">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            width="22" height="22">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                        </svg>
+                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
                     </div>
                     <div class="stat-info">
                         <div class="stat-value" id="totalValue">GHS 0.00</div>
@@ -202,11 +145,7 @@
                 <div class="card-header">
                     <span class="card-title">Stock Levels</span>
                     <div class="search-bar">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                        </svg>
+                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                         <input type="text" placeholder="Search products..."
                             oninput="searchInventory(this.value)">
                     </div>
@@ -228,7 +167,7 @@
                         <tbody id="inventoryTable">
                             <tr>
                                 <td colspan="8" style="text-align:center;
-                                    padding:40px;color:#aaa;">
+                                    padding:40px;color:var(--text-3);">
                                     Loading inventory...
                                 </td>
                             </tr>
@@ -255,7 +194,7 @@
                         <tbody id="historyTable">
                             <tr>
                                 <td colspan="4" style="text-align:center;
-                                    padding:24px;color:#aaa;">
+                                    padding:24px;color:var(--text-3);">
                                     No adjustments yet.
                                 </td>
                             </tr>
@@ -339,7 +278,7 @@ async function loadInventory() {
     } catch {
         document.getElementById('inventoryTable').innerHTML =
             `<tr><td colspan="8" style="text-align:center;
-                padding:40px;color:#aaa;">
+                padding:40px;color:var(--text-3);">
                 Could not load inventory.
             </td></tr>`;
     }
@@ -366,7 +305,7 @@ function renderInventory(prods) {
     const tbody = document.getElementById('inventoryTable');
     if (!prods.length) {
         tbody.innerHTML = `<tr><td colspan="8"
-            style="text-align:center;padding:40px;color:#aaa;">
+            style="text-align:center;padding:40px;color:var(--text-3);">
             No products found.
         </td></tr>`;
         return;
@@ -375,7 +314,7 @@ function renderInventory(prods) {
         const value = (parseFloat(p.price) * parseInt(p.quantity)).toFixed(2);
         return `
         <tr>
-            <td style="color:#aaa;font-size:12px;">${p.product_id}</td>
+            <td style="color:var(--text-3);font-size:12px;">${p.product_id}</td>
             <td style="font-weight:600;">${esc(p.product_name)}</td>
             <td>${esc(p.category || '—')}</td>
             <td>
@@ -500,7 +439,7 @@ async function loadHistory() {
 
         if (!data.length) {
             tbody.innerHTML = `<tr><td colspan="4"
-                style="text-align:center;padding:24px;color:#aaa;">
+                style="text-align:center;padding:24px;color:var(--text-3);">
                 No adjustments yet.
             </td></tr>`;
             return;
@@ -508,7 +447,7 @@ async function loadHistory() {
 
         tbody.innerHTML = data.map(h => `
             <tr>
-                <td style="font-size:12px;color:#aaa;">
+                <td style="font-size:12px;color:var(--text-3);">
                     ${new Date(h.date).toLocaleString()}
                 </td>
                 <td style="font-weight:600;">${esc(h.product_name || '—')}</td>
@@ -518,7 +457,7 @@ async function loadHistory() {
                         ${h.adjustment >= 0 ? '+' : ''}${h.adjustment}
                     </span>
                 </td>
-                <td style="color:#888;">${esc(h.reason || '—')}</td>
+                <td style="color:var(--text-2);">${esc(h.reason || '—')}</td>
             </tr>
         `).join('');
     } catch {
@@ -534,7 +473,7 @@ function logout() {
 loadInventory();
 loadHistory();
 </script>
-<script src="js/mobile-tables.js"></script>
+<script src="js/mobile-tables.js?v=2"></script>
 
 </body>
 </html>
