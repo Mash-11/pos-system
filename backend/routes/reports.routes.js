@@ -145,21 +145,39 @@ router.get('/summary', async (req, res) => {
 });
 
 // GET /api/reports/daily
+// One row per day for the last N days (days with no sales are 0), oldest first.
+// GROUP BY lists every selected expression so it also runs under MySQL's
+// ONLY_FULL_GROUP_BY mode (the default on MySQL 8 / Aiven).
 router.get('/daily', async (req, res) => {
-    const days = req.query.days || 30;
+    const days = Math.min(Math.max(parseInt(req.query.days, 10) || 30, 1), 366);
     try {
         const [rows] = await db.query(
-            `SELECT
-                DATE_FORMAT(date, '%m/%d') AS day,
-                COALESCE(SUM(total_amount), 0) AS revenue
+            `SELECT DATE_FORMAT(date, '%Y-%m-%d') AS d,
+                    COALESCE(SUM(total_amount), 0) AS revenue,
+                    COUNT(*) AS sales
              FROM Sales
-             WHERE date >= DATE_SUB(NOW(), INTERVAL ? DAY)
-             GROUP BY DATE(date)
-             ORDER BY DATE(date) ASC`,
-            [days]
+             WHERE date >= CURDATE() - INTERVAL ? DAY
+             GROUP BY DATE_FORMAT(date, '%Y-%m-%d')
+             ORDER BY d ASC`,
+            [days - 1]
         );
-        res.json(rows);
+        const byDay = new Map(rows.map(r => [r.d, r]));
+        const out = [];
+        const today = new Date();
+        for (let i = days - 1; i >= 0; i--) {
+            const dt = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+            const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            const r = byDay.get(key);
+            out.push({
+                date: key,
+                day: dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }),
+                revenue: r ? Number(r.revenue) : 0,
+                sales: r ? Number(r.sales) : 0
+            });
+        }
+        res.json(out);
     } catch (err) {
+        console.error('reports/daily:', err.message);
         res.status(500).json({ message: 'Server error.' });
     }
 });
@@ -177,7 +195,7 @@ router.get('/top-products', async (req, res) => {
              JOIN Products p ON si.product_id = p.product_id
              JOIN Sales s    ON si.sale_id    = s.sale_id
              WHERE s.date >= DATE_SUB(NOW(), INTERVAL ? DAY)
-             GROUP BY si.product_id
+             GROUP BY si.product_id, p.product_name
              ORDER BY total_qty DESC
              LIMIT 10`,
             [days]
@@ -220,7 +238,7 @@ router.get('/cashiers', async (req, res) => {
              FROM Sales s
              JOIN Users u ON s.user_id = u.user_id
              WHERE s.date >= DATE_SUB(NOW(), INTERVAL ? DAY)
-             GROUP BY s.user_id
+             GROUP BY s.user_id, u.username
              ORDER BY total_revenue DESC`,
             [days]
         );

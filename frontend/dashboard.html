@@ -7,9 +7,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#ffffff">
-    <link rel="stylesheet" href="css/style.css?v=3">
-    <script src="js/theme.js?v=3"></script>
-    <script src="js/app.js?v=3"></script>
+    <link rel="stylesheet" href="css/style.css?v=4">
+    <script src="js/theme.js?v=4"></script>
+    <script src="js/app.js?v=4"></script>
 </head>
 <body>
 
@@ -113,11 +113,10 @@
             <div style="display:grid;grid-template-columns:2fr 1fr;gap:20px;">
                 <div class="card">
                     <div class="card-header">
-                        <span class="card-title">Revenue This Week</span>
+                        <span class="card-title">Revenue, last 7 days</span>
+                        <span class="card-sub" id="weekTotal"></span>
                     </div>
-                    <div style="position:relative;height:220px;">
-                        <canvas id="weekChart"></canvas>
-                    </div>
+                    <div class="bar-chart" id="weekChart" role="img" aria-label="Revenue for the last 7 days"></div>
                 </div>
                 <div class="card">
                     <div class="card-header">
@@ -199,41 +198,24 @@ async function loadStats() {
 }
 
 async function loadWeekChart() {
+    // Plain HTML bars: no chart library to download, works offline and in both themes.
+    const box = document.getElementById('weekChart');
     try {
-        const [res] = await Promise.all([
-            fetch(`${API}/reports/daily?days=7`, { headers: headers() }),
-            loadScript('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js')
-        ]);
+        const res = await fetch(`${API}/reports/daily?days=7`, { headers: headers() });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        const css = getComputedStyle(document.body);
-        const accent = css.getPropertyValue('--accent').trim();
-        const muted  = css.getPropertyValue('--text-3').trim();
-        const grid   = css.getPropertyValue('--border').trim();
-        new Chart(document.getElementById('weekChart'), {
-            type: 'bar',
-            data: {
-                labels: data.map(d => d.day),
-                datasets: [{
-                    label: 'Revenue (GHS)',
-                    data:  data.map(d => parseFloat(d.revenue)),
-                    backgroundColor: accent,
-                    borderWidth: 0,
-                    borderRadius: 6,
-                    maxBarThickness: 36
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                    x: { ticks: { color:muted, font:{ size:11 } }, grid: { display:false }, border: { display:false } },
-                    y: { ticks: { color:muted, font:{ size:11 }, callback: v => 'GHS ' + v },
-                         grid: { color:grid }, border: { display:false } }
-                }
-            }
-        });
-    } catch { console.log('Could not load week chart.'); }
+        const max = Math.max(...data.map(d => d.revenue), 0);
+        const total = data.reduce((sum, d) => sum + d.revenue, 0);
+        document.getElementById('weekTotal').textContent = formatMoney(total);
+        box.innerHTML = data.map((d, i) => `
+            <div class="bar-col${i === data.length - 1 ? ' is-today' : ''}" title="${esc(d.day)}: ${formatMoney(d.revenue)} (${d.sales} sale${d.sales === 1 ? '' : 's'})">
+                <span class="bar-value">${d.revenue ? formatMoney(d.revenue).replace('GHS ', '') : ''}</span>
+                <span class="bar" style="height:${max ? Math.max(2, Math.round(d.revenue / max * 100)) : 2}%"></span>
+                <span class="bar-label">${esc(d.day)}</span>
+            </div>`).join('');
+    } catch (err) {
+        box.innerHTML = '<p class="empty-state">Could not load revenue. Refresh to try again.</p>';
+    }
 }
 
 async function loadRecentSales() {
