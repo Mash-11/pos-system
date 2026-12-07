@@ -7,10 +7,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#ffffff">
-    <link rel="stylesheet" href="css/style.css?v=4">
+    <link rel="stylesheet" href="css/style.css?v=5">
 </head>
-<script src="js/theme.js?v=4"></script>
-    <script src="js/app.js?v=4"></script>
+<script src="js/theme.js?v=5"></script>
+    <script src="js/app.js?v=5"></script>
 <body>
 
 <div class="layout">
@@ -107,6 +107,38 @@
                         <div class="stat-value" id="totalValue">GHS 0.00</div>
                         <div class="stat-label">Inventory Value</div>
                     </div>
+                </div>
+            </div>
+
+            <!-- Reorder suggestions -->
+            <div class="card" style="margin-bottom:20px;">
+                <div class="card-header">
+                    <div>
+                        <span class="card-title">Reorder suggestions</span>
+                        <div class="card-sub">Based on the last 30 days of sales, enough to last
+                            <select id="coverDays" class="inline-select" onchange="loadReorder()" aria-label="Days of stock to cover">
+                                <option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button class="btn btn-ghost btn-sm" onclick="exportReorder()">Export CSV</button>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>In stock</th>
+                                <th>Sells per day</th>
+                                <th>Runs out in</th>
+                                <th>Order</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reorderTable">
+                            <tr><td colspan="6" class="empty-state">Loading suggestions...</td></tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
 
@@ -389,6 +421,7 @@ async function saveAdjustment() {
         notify(`Stock updated: ${data.before} to ${data.after}.`);
         loadInventory();
         loadHistory();
+        loadReorder();
 
     } catch (e) {
         const err = document.getElementById('modalError');
@@ -431,11 +464,58 @@ async function loadHistory() {
     }
 }
 
+// ── Reorder suggestions ──
+let reorderItems = [];
+const REORDER_STATUS = {
+    out:  ['badge-danger', 'Out of stock'],
+    low:  ['badge-warning', 'Low'],
+    soon: ['badge-info', 'Runs out soon'],
+    ok:   ['badge-success', 'OK']
+};
+async function loadReorder() {
+    const body = document.getElementById('reorderTable');
+    try {
+        const cover = document.getElementById('coverDays').value;
+        const res = await fetch(`${API}/reports/reorder?cover=${cover}`, { headers: headers() });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        reorderItems = data.items.filter(i => i.status !== 'ok');
+        if (!reorderItems.length) {
+            body.innerHTML = '<tr><td colspan="6" class="empty-state">Nothing to reorder. Every product has enough stock for this period.</td></tr>';
+            return;
+        }
+        body.innerHTML = reorderItems.map(i => `
+            <tr>
+                <td style="font-weight:600;">${esc(i.product_name)}</td>
+                <td class="num">${i.quantity}</td>
+                <td class="num">${i.avg_daily ? i.avg_daily : '<span class="muted">No recent sales</span>'}</td>
+                <td class="num">${i.days_left === null ? '<span class="muted">—</span>' : i.days_left <= 0 ? 'Now' : `${i.days_left} days`}</td>
+                <td class="num" style="font-weight:700;">${i.suggested_order}</td>
+                <td><span class="badge ${REORDER_STATUS[i.status][0]}">${REORDER_STATUS[i.status][1]}</span></td>
+            </tr>`).join('');
+        if (window.labelTables) window.labelTables();
+    } catch {
+        body.innerHTML = '<tr><td colspan="6" class="empty-state">Could not load reorder suggestions.</td></tr>';
+    }
+}
+function exportReorder() {
+    if (!reorderItems.length) { notify('Nothing to export.', 'error'); return; }
+    const q = v => `"${String(v === null || v === undefined ? '' : v).replace(/"/g, '""')}"`;
+    const rows = [['Product', 'Category', 'In stock', 'Sold last 30 days', 'Sells per day', 'Days left', 'Suggested order', 'Status']]
+        .concat(reorderItems.map(i => [i.product_name, i.category, i.quantity, i.sold_30d, i.avg_daily, i.days_left, i.suggested_order, REORDER_STATUS[i.status][1]]));
+    const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `reorder-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+}
 
 loadInventory();
 loadHistory();
+loadReorder();
 </script>
-<script src="js/mobile-tables.js?v=4"></script>
+<script src="js/mobile-tables.js?v=5"></script>
 
 </body>
 </html>

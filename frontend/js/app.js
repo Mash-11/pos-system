@@ -31,9 +31,18 @@
     var token = localStorage.getItem(TOKEN_KEY);
     var user = readUser();
 
-    if (!isLogin && (!token || tokenExpired(token))) {
+    // Offline, an expired session is kept so the terminal can keep taking cash sales;
+    // the sales are sent once the internet is back and someone signs in.
+    if (!isLogin && (!token || (tokenExpired(token) && navigator.onLine !== false))) {
         signOut(token ? 'expired=1' : '');
         return;
+    }
+
+    // Offline support: cache the app so pages still open without internet.
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('/sw.js').catch(function () {});
+        });
     }
 
     // ── Pages each role may open ──
@@ -46,7 +55,8 @@
         'pos.html':       ['admin', 'manager', 'cashier'],
         'customers.html': ['admin', 'manager', 'cashier'],
         'receipts.html':  ['admin', 'manager', 'cashier'],
-        'settings.html':  ['admin', 'manager', 'cashier']
+        'settings.html':  ['admin', 'manager', 'cashier'],
+        'close.html':     ['admin', 'manager', 'cashier']
     };
     if (!isLogin && ACCESS[page] && ACCESS[page].indexOf(user.role) === -1) {
         location.replace(user.role === 'cashier' ? 'pos.html' : 'dashboard.html');
@@ -151,7 +161,7 @@
     ICONS = {
         dashboard: ICON_SET.dashboard, pos: ICON_SET.pos, products: ICON_SET.package, inventory: ICON_SET.layers,
         customers: ICON_SET.users, reports: ICON_SET.chart, receipts: ICON_SET.receipt, users: ICON_SET.usercog,
-        settings: ICON_SET.settings, more: ICON_SET.more, logout: ICON_SET.logout, theme: ICON_SET.moon
+        settings: ICON_SET.settings, close: ICON_SET.wallet, more: ICON_SET.more, logout: ICON_SET.logout, theme: ICON_SET.moon
     };
     window.icon = function (name, size) {
         size = size || 18;
@@ -166,6 +176,7 @@
         { href: 'customers.html', label: 'Customers', short: 'Customers', icon: 'customers', section: 'Main' },
         { href: 'reports.html', label: 'Reports', short: 'Reports', icon: 'reports', section: 'Insights' },
         { href: 'receipts.html', label: 'Receipts', short: 'Receipts', icon: 'receipts', section: 'Insights' },
+        { href: 'close.html', label: 'Day close', short: 'Close', icon: 'close', section: 'Insights' },
         { href: 'users.html', label: 'Users', short: 'Users', icon: 'users', section: 'Admin' },
         { href: 'settings.html', label: 'Settings', short: 'Settings', icon: 'settings', section: 'Admin' }
     ].filter(function (item) { return (ACCESS[item.href] || []).indexOf(user.role) !== -1; });

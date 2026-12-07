@@ -86,6 +86,24 @@ router.get('/site-stats', async (req, res) => {
     }
 });
 
+// GET /api/reports/reorder?cover=14 — what to reorder, based on the last 30 days of sales
+router.get('/reorder', async (req, res) => {
+    try {
+        const cover = Math.min(90, Math.max(1, parseInt(req.query.cover, 10) || 14));
+        const list = await require('../utils/stockAlerts').reorderList(cover);
+        const rank = { out: 0, low: 1, soon: 2, ok: 3 };
+        res.json({
+            cover_days: cover,
+            items: list
+                .filter(i => !/^\[ARCHIVED\]/.test(i.product_name || ''))
+                .sort((a, b) => rank[a.status] - rank[b.status] || (a.days_left ?? 1e9) - (b.days_left ?? 1e9))
+        });
+    } catch (err) {
+        console.error('[REPORTS reorder]', err);
+        res.status(500).json({ message: 'Server error.' });
+    }
+});
+
 // GET /api/reports/overview — everything the dashboard tiles need, in one call.
 router.get('/overview', async (req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -101,9 +119,11 @@ router.get('/overview', async (req, res) => {
              FROM Products WHERE product_name NOT LIKE '[ARCHIVED]%'`, [threshold]
         );
         const [[customers]] = await db.query('SELECT COUNT(*) total FROM Customers');
+        const refundsToday = await safeQuery('SELECT COALESCE(SUM(amount),0) total FROM Refunds WHERE created_at >= CURDATE()');
         const review = await safeQuery("SELECT COUNT(*) n FROM Web_Orders WHERE status = 'Needs Review'");
         res.json({
-            today_revenue: Number(today.revenue) || 0,
+            today_revenue: Math.round(((Number(today.revenue) || 0) - (Number(refundsToday.rows[0]?.total) || 0)) * 100) / 100,
+            today_refunds: Number(refundsToday.rows[0]?.total) || 0,
             today_sales: Number(today.sales) || 0,
             today_web_orders: Number(today.web_orders) || 0,
             low_stock: Number(stock.low_stock) || 0,
@@ -161,6 +181,11 @@ router.get('/daily', async (req, res) => {
              ORDER BY d ASC`,
             [days - 1]
         );
+        const refunds = await safeQuery(
+            `SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS d, COALESCE(SUM(amount), 0) AS total
+             FROM Refunds WHERE created_at >= CURDATE() - INTERVAL ? DAY
+             GROUP BY DATE_FORMAT(created_at, '%Y-%m-%d')`, [days - 1]);
+        const refundsByDay = new Map(refunds.rows.map(r => [r.d, Number(r.total)]));
         const byDay = new Map(rows.map(r => [r.d, r]));
         const out = [];
         const today = new Date();
@@ -171,7 +196,7 @@ router.get('/daily', async (req, res) => {
             out.push({
                 date: key,
                 day: dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }),
-                revenue: r ? Number(r.revenue) : 0,
+                revenue: Math.round(((r ? Number(r.revenue) : 0) - (refundsByDay.get(key) || 0)) * 100) / 100,
                 sales: r ? Number(r.sales) : 0
             });
         }
@@ -495,6 +520,10 @@ router.get('/detailed', async (req, res) => {
         const growth = (now, before) => (num(before) ? Math.round((num(now) - num(before)) / num(before) * 1000) / 10 : null);
 
         const mix = customerMix.rows[0] || {};
+        const refundRows = await safeQuery(
+            `SELECT COUNT(*) n, COALESCE(SUM(amount),0) total, COALESCE(SUM(type = 'void'),0) voids
+             FROM Refunds WHERE created_at BETWEEN ? AND ?`, P);
+        const refundSum = refundRows.rows[0] || {};
         const response = {
             generated_at: new Date().toISOString(),
             range: { from: r.from, to: r.to, days: r.days, previous_from: r.prevFrom, previous_to: r.prevTo },
@@ -516,7 +545,11 @@ router.get('/detailed', async (req, res) => {
                 avg_daily_revenue: money(totalRevenue / r.days),
                 stock_value: money(inventoryRows.reduce((a, row) => a + row.stock_value, 0)),
                 low_stock_count: inventoryRows.filter(row => row.status === 'Low stock').length,
-                out_of_stock_count: inventoryRows.filter(row => row.status === 'Out of stock').length
+                out_of_stock_count: inventoryRows.filter(row => row.status === 'Out of stock').length,
+                refunds: money(refundSum.total),
+                refunds_count: num(refundSum.n),
+                voids_count: num(refundSum.voids),
+                net_revenue: money(num(sum.revenue) - num(refundSum.total))
             },
             previous: {
                 revenue: money(prev.revenue),

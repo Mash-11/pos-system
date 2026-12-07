@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ronin Chopsticks — POS</title>
-    <link rel="stylesheet" href="css/style.css?v=4">
+    <link rel="stylesheet" href="css/style.css?v=5">
      <!--For apple device-->
      <meta name="apple-mobile-web-app-capable" content="yes">
      <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-     <script src="js/theme.js?v=4"></script>
-    <script src="js/app.js?v=4"></script>
+     <script src="js/theme.js?v=5"></script>
+    <script src="js/app.js?v=5"></script>
     <style>
         /* ── Cinematic Scanner Styles ── */
         .cinematic-overlay.open {
@@ -937,6 +937,18 @@
             .product-card img, .product-initials { height: 70px !important; font-size: 20px; }
         }
 
+        /* Offline status */
+        .sync-pill {
+            display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; flex-shrink: 0;
+            border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2);
+            color: var(--text-2); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+        }
+        .sync-pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--warning); box-shadow: 0 0 0 3px var(--warning-soft); }
+        .sync-pill.is-offline::before { background: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
+        .sync-pill.is-syncing::before { background: var(--info); box-shadow: 0 0 0 3px var(--info-soft); animation: pulse 1s infinite; }
+        @keyframes pulse { 50% { opacity: 0.35; } }
+        .offline-note { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--warning-soft); color: var(--warning); font-size: 12px; font-weight: 600; text-align: center; }
+
         /* Terminal-specific rules with no earlier base rule */
         .pos-topbar, .categories { background: var(--surface); border-color: var(--border) !important; }
         .pos-search input, .discount-row input, .customer-row input { background: var(--surface-2); color: var(--text);
@@ -983,6 +995,7 @@
                 </button>
             </div>
 
+            <button type="button" class="sync-pill" id="syncPill" hidden onclick="syncOfflineSales(true)"></button>
             <div class="pos-user" onclick="window.location.href='dashboard.html'" style="cursor:pointer;" title="Go to Dashboard">
                 <div class="user-avatar" id="userAvatar">A</div>
                 <span id="userName">Admin</span>
@@ -1240,9 +1253,21 @@ async function loadProducts() {
         const data = await res.json();
         products   = data.filter(p => !String(p.product_name).startsWith('[ARCHIVED]'))
             .map(p => ({ ...p, price: Number(p.price) || 0, quantity: Number(p.quantity) || 0 }));
+        // Keep a copy so the terminal can still sell when the internet drops.
+        try { localStorage.setItem(PRODUCTS_CACHE, JSON.stringify(products.map(({ image, ...p }) => p))); } catch (e) {}
+        applyPendingStock();
         renderProducts(products);
         renderCategories(products);
     } catch {
+        const cached = JSON.parse(localStorage.getItem(PRODUCTS_CACHE) || 'null');
+        if (cached && cached.length) {
+            products = cached;
+            applyPendingStock();
+            renderProducts(products);
+            renderCategories(products);
+            updateSyncPill();
+            return;
+        }
         document.getElementById('productsGrid').innerHTML =
             `<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-3);">
                 Could not load products. Is the server running?
@@ -1423,6 +1448,10 @@ function selectPayment(method) {
 
 async function processCheckout() {
     if (!cart.length) return;
+    if (selectedPayment !== 'cash' && !navigator.onLine) {
+        notify('No internet. Mobile money and card need a connection, so take cash for now.', 'error');
+        return;
+    }
 
     const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
     const disc     = parseFloat(document.getElementById('discountInput').value) || 0;
@@ -1521,25 +1550,37 @@ async function confirmCashPayment(event) {
 
 
 async function completeSale(total, amountPaid, change, paystackRef = null) {
+    const disc = parseFloat(document.getElementById('discountInput').value) || 0;
+    // Every sale carries its own id, so a sale that is retried (slow network or
+    // offline queue) can never be recorded twice.
+    const payload = {
+        items: cart.map(i => ({ product_id: i.product_id, quantity: i.qty })),
+        payment_method:     selectedPayment,
+        discount:           disc,
+        amount_paid:        amountPaid,
+        customer_id:        saleCustomer ? saleCustomer.customer_id : null,
+        paystack_reference: paystackRef,
+        client_ref:         newClientRef()
+    };
+
+    let res;
     try {
-        const disc = parseFloat(document.getElementById('discountInput').value) || 0;
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 15000);
+        res = await fetch(`${API}/sales`, { method: 'POST', headers: headers(), body: JSON.stringify(payload), signal: ctrl.signal });
+        clearTimeout(timer);
+    } catch (err) {
+        // No connection. Cash sales are saved on this device and sent when the internet is back.
+        if (selectedPayment === 'cash') {
+            saveOfflineSale(payload, total, amountPaid, change, disc);
+        } else {
+            notify('Could not reach the server. If the customer was charged, do not charge again: check Receipts once you are back online.', 'error');
+        }
+        return;
+    }
 
-        const payload = {
-            items: cart.map(i => ({ product_id: i.product_id, quantity: i.qty })),
-            payment_method:     selectedPayment,
-            discount:           disc,
-            amount_paid:        amountPaid,
-            customer_id:        saleCustomer ? saleCustomer.customer_id : null,
-            paystack_reference: paystackRef
-        };
-
-        const res  = await fetch(`${API}/sales`, {
-            method:  'POST',
-            headers: headers(),
-            body:    JSON.stringify(payload)
-        });
+    try {
         const data = await res.json();
-
         if (res.ok) {
             showReceipt(data);
             loadProducts();
@@ -1552,11 +1593,113 @@ async function completeSale(total, amountPaid, change, paystackRef = null) {
     }
 }
 
+// ── Offline selling ──
+const PRODUCTS_CACHE = 'pos_products_cache';
+const OFFLINE_QUEUE  = 'pos_offline_sales';
+let syncing = false;
+
+function newClientRef() {
+    const rnd = (window.crypto && crypto.randomUUID) ? crypto.randomUUID().replace(/-/g, '') : Math.random().toString(36).slice(2) + Date.now().toString(36);
+    return ('pos' + rnd).slice(0, 40);
+}
+const readQueue  = () => { try { return JSON.parse(localStorage.getItem(OFFLINE_QUEUE) || '[]'); } catch (e) { return []; } };
+const writeQueue = q => localStorage.setItem(OFFLINE_QUEUE, JSON.stringify(q));
+
+// Products on screen show stock minus what was sold offline but not yet sent.
+function applyPendingStock() {
+    const sold = {};
+    readQueue().forEach(entry => entry.payload.items.forEach(i => { sold[i.product_id] = (sold[i.product_id] || 0) + i.quantity; }));
+    products.forEach(p => { if (sold[p.product_id]) p.quantity = Math.max(0, p.quantity - sold[p.product_id]); });
+}
+
+function saveOfflineSale(payload, total, amountPaid, change, disc) {
+    const entry = { payload: { ...payload, offline: true, sold_at: new Date().toISOString() }, total, saved_at: Date.now() };
+    const queue = readQueue();
+    queue.push(entry);
+    writeQueue(queue);
+
+    const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+    cart.forEach(i => {
+        const p = products.find(x => x.product_id === i.product_id);
+        if (p) p.quantity = Math.max(0, p.quantity - i.qty);
+    });
+    showReceipt({
+        sale_id: null,
+        offline: true,
+        subtotal,
+        discount_amount: subtotal - total,
+        total_amount: total,
+        amount_paid: amountPaid,
+        change_given: change,
+        points_earned: 0,
+        items: cart.map(i => ({ product_name: i.product_name, quantity: i.qty, price: i.price }))
+    });
+    renderProducts(products);
+    updateSyncPill();
+    notify('No internet. The sale is saved on this device and will be sent automatically.', 'error');
+}
+
+function updateSyncPill() {
+    const pill = document.getElementById('syncPill');
+    if (!pill) return;
+    const n = readQueue().length;
+    pill.classList.toggle('is-offline', !navigator.onLine);
+    pill.classList.toggle('is-syncing', syncing);
+    if (!navigator.onLine) {
+        pill.textContent = n ? `Offline · ${n} sale${n === 1 ? '' : 's'} saved` : 'Offline';
+        pill.hidden = false;
+    } else if (n) {
+        pill.textContent = syncing ? `Sending ${n} sale${n === 1 ? '' : 's'}...` : `${n} sale${n === 1 ? '' : 's'} waiting · tap to send`;
+        pill.hidden = false;
+    } else {
+        pill.hidden = true;
+    }
+}
+
+async function syncOfflineSales(manual) {
+    if (syncing) return;
+    let queue = readQueue();
+    if (!queue.length) { updateSyncPill(); return; }
+    if (!navigator.onLine) { if (manual) notify('Still offline. Sales will be sent when the internet is back.', 'error'); updateSyncPill(); return; }
+    syncing = true;
+    updateSyncPill();
+    let sent = 0, problem = null;
+    while (queue.length) {
+        const entry = queue[0];
+        let res;
+        try {
+            res = await fetch(`${API}/sales`, { method: 'POST', headers: headers(), body: JSON.stringify(entry.payload) });
+        } catch (e) { problem = 'offline'; break; }
+        if (res.status === 401) { problem = 'login'; break; }
+        if (res.ok || res.status === 400 || res.status === 404) {
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                notify(`An offline sale of ${formatMoney(entry.total)} could not be recorded: ${data.message || 'rejected'}. Enter it again by hand.`, 'error');
+            } else {
+                sent++;
+            }
+            queue.shift();
+            writeQueue(queue);
+            continue;
+        }
+        problem = 'server';
+        break;
+    }
+    syncing = false;
+    updateSyncPill();
+    if (sent) { notify(`${sent} offline sale${sent === 1 ? '' : 's'} sent to the server.`); loadProducts(); }
+    if (problem === 'login' && manual !== false) notify('Sign in again to send the sales saved on this device.', 'error');
+}
+
+window.addEventListener('online', () => { updateSyncPill(); syncOfflineSales(); loadProducts(); });
+window.addEventListener('offline', updateSyncPill);
+setInterval(() => { if (readQueue().length) syncOfflineSales(false); }, 30000);
+
 // The receipt shows what the server actually recorded.
 function showReceipt(sale) {
     closeMobileCart();
     document.getElementById('receiptDate').textContent = new Date().toLocaleString();
-    document.getElementById('receiptId').textContent   = `Receipt #${sale.sale_id}`;
+    document.getElementById('receiptId').textContent   = sale.offline ? 'Saved offline · number given when sent' : `Receipt #${sale.sale_id}`;
     document.getElementById('receiptItems').innerHTML  = (sale.items || []).map(i => `
             <div class="receipt-item">
                 <span>${esc(i.product_name)} x${i.quantity}</span>
@@ -1703,6 +1846,8 @@ function closeMobileCart() {
 
 // ── Init ──
 loadProducts();
+updateSyncPill();
+syncOfflineSales(false);
 updateTotals();
 </script>
 

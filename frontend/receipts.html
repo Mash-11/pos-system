@@ -6,7 +6,7 @@
     <apple-mobile-web-app-capable content="yes">
     <meta name="theme-color" content="#ffffff">
     <title>Ronin Chopsticks — Receipts</title>
-    <link rel="stylesheet" href="css/style.css?v=4">
+    <link rel="stylesheet" href="css/style.css?v=5">
     <style>
         .receipt-card {
             background: var(--surface);
@@ -70,10 +70,25 @@
                 font-weight: bold;
             }
         }
+        .refund-line { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; padding: 8px 0 0; color: var(--danger); }
+        .refund-line small { color: var(--text-3); }
+        .seg { display: flex; padding: 3px; gap: 3px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px; }
+        .seg-btn { flex: 1; height: 32px; border: 0; border-radius: 7px; background: none; color: var(--text-2); font-weight: 600; font-size: 13px; cursor: pointer; }
+        .seg-btn.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm), 0 0 0 1px var(--border); }
+        .refund-items { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+        .refund-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+        .refund-item.is-done { opacity: 0.5; }
+        .ri-name { font-weight: 600; font-size: 13.5px; }
+        .ri-sub { font-size: 12px; color: var(--text-3); }
+        .ri-qty { width: 76px !important; flex-shrink: 0; text-align: center; }
+        .check-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text-2); margin-bottom: 14px; cursor: pointer; }
+        .check-row input { accent-color: var(--accent); width: 16px; height: 16px; }
+        .refund-total { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); font-size: 13.5px; }
+        .refund-total strong { font-size: 17px; }
     </style>
 </head>
-<script src="js/theme.js?v=4"></script>
-    <script src="js/app.js?v=4"></script>
+<script src="js/theme.js?v=5"></script>
+    <script src="js/app.js?v=5"></script>
 <body>
 
 <div class="layout">
@@ -219,6 +234,11 @@
                     <span id="detailSubtotal"></span>
                 </div>
                 <div style="display:flex;justify-content:space-between;
+                    font-size:13px;padding:3px 0;" id="detailDiscountRow" hidden>
+                    <span style="color:var(--text-2);">Discount</span>
+                    <span id="detailDiscount"></span>
+                </div>
+                <div style="display:flex;justify-content:space-between;
                     font-size:13px;padding:3px 0;">
                     <span style="color:var(--text-2);">Payment Method</span>
                     <span id="detailMethod"></span>
@@ -227,8 +247,9 @@
                     font-size:15px;font-weight:700;padding:8px 0 0;
                     border-top:1px solid var(--border);margin-top:6px;">
                     <span>TOTAL</span>
-                    <span style="color:var(--accent);" id="detailTotal"></span>
+                    <span id="detailTotal"></span>
                 </div>
+                <div id="detailRefunds"></div>
             </div>
 
             <div style="text-align:center;font-size:11px;color:var(--text-3);
@@ -243,10 +264,49 @@
                 onclick="printDetailReceipt()">
                 Print
             </button>
+            <button class="btn btn-danger w-100" id="refundBtn" onclick="openRefund()" hidden>
+                Refund
+            </button>
             <button class="btn btn-primary w-100"
                 onclick="closeDetailModal()">
                 Close
             </button>
+        </div>
+    </div>
+</div>
+
+<!-- Refund / void modal (managers and admins) -->
+<div class="modal-overlay" id="refundModal">
+    <div class="modal" style="max-width:460px;">
+        <div class="modal-header">
+            <span class="modal-title" id="refundTitle">Refund</span>
+            <button class="modal-close" onclick="closeRefund()" aria-label="Close">×</button>
+        </div>
+        <div class="seg" role="tablist">
+            <button type="button" class="seg-btn active" data-type="refund" onclick="setRefundType('refund')">Refund items</button>
+            <button type="button" class="seg-btn" data-type="void" onclick="setRefundType('void')">Void whole sale</button>
+        </div>
+        <div id="refundItems" class="refund-items"></div>
+        <div class="form-group">
+            <label class="form-label" for="refundReason">Reason</label>
+            <select class="form-control" id="refundReason">
+                <option value="">Choose a reason</option>
+                <option>Wrong item given</option>
+                <option>Damaged or expired</option>
+                <option>Customer changed their mind</option>
+                <option>Overcharged</option>
+                <option>Entered by mistake</option>
+                <option>Other</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <input class="form-control" id="refundNote" maxlength="180" placeholder="Note (optional)">
+        </div>
+        <label class="check-row"><input type="checkbox" id="refundRestock" checked> Put the items back in stock</label>
+        <div class="refund-total"><span>Refund to customer</span><strong id="refundAmount">GHS 0.00</strong></div>
+        <div class="modal-footer">
+            <button class="btn btn-ghost" onclick="closeRefund()">Cancel</button>
+            <button class="btn btn-primary" id="refundSubmit" onclick="submitRefund()">Confirm refund</button>
         </div>
     </div>
 </div>
@@ -266,6 +326,8 @@ const headers = () => ({
 });
 
 let allReceipts    = [];
+const STATUS_LABEL = { refunded: 'Refunded', partially_refunded: 'Part refunded', voided: 'Voided' };
+const CAN_REFUND = ['admin', 'manager'].includes(user.role);
 let currentReceipt = null;
 
 async function loadReceipts() {
@@ -316,8 +378,9 @@ function renderReceipts(receipts) {
                         ${new Date(r.date).toLocaleString()}
                     </div>
                 </div>
-                <span style="font-size:16px;font-weight:700;color:var(--accent);">
-                    GHS ${parseFloat(r.total_amount).toFixed(2)}
+                <span style="text-align:right;">
+                    <span style="display:block;font-size:16px;font-weight:700;">GHS ${parseFloat(r.total_amount).toFixed(2)}</span>
+                    ${STATUS_LABEL[r.status] ? `<span class="badge ${r.status === 'partially_refunded' ? 'badge-warning' : 'badge-danger'}" style="margin-top:4px;">${STATUS_LABEL[r.status]}</span>` : ''}
                 </span>
             </div>
             <div style="display:flex;justify-content:space-between;
@@ -370,8 +433,18 @@ async function viewReceipt(saleId) {
             `Receipt #${data.sale.sale_id}`;
         document.getElementById('detailCashier').textContent =
             `Cashier: ${data.sale.username || '—'}`;
-        document.getElementById('detailSubtotal').textContent =
-            `GHS ${parseFloat(data.sale.total_amount).toFixed(2)}`;
+        const sub = parseFloat(data.sale.subtotal || data.sale.total_amount);
+        const disc = parseFloat(data.sale.discount_amount || 0);
+        document.getElementById('detailSubtotal').textContent = formatMoney(sub);
+        document.getElementById('detailDiscountRow').hidden = !(disc > 0);
+        document.getElementById('detailDiscount').textContent = '- ' + formatMoney(disc);
+        document.getElementById('detailRefunds').innerHTML = (data.refunds || []).map(r => `
+            <div class="refund-line">
+                <span>${r.type === 'void' ? 'Voided' : 'Refunded'} ${new Date(r.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })} by ${esc(r.username || 'staff')}<br><small>${esc(r.reason)}</small></span>
+                <strong>- ${formatMoney(r.amount)}</strong>
+            </div>`).join('');
+        const left = parseFloat(data.sale.total_amount) - parseFloat(data.sale.refunded_amount || 0);
+        document.getElementById('refundBtn').hidden = !CAN_REFUND || left <= 0.009;
         document.getElementById('detailTotal').textContent =
             `GHS ${parseFloat(data.sale.total_amount).toFixed(2)}`;
         document.getElementById('detailMethod').textContent =
@@ -382,7 +455,7 @@ async function viewReceipt(saleId) {
                 <div style="display:flex;justify-content:space-between;
                     font-size:13px;padding:5px 0;
                     border-bottom:1px solid var(--border);">
-                    <span>${esc(item.product_name)} x${item.quantity}</span>
+                    <span>${esc(item.product_name)} x${item.quantity}${Number(item.refunded_quantity) ? ` <span class="badge badge-danger">${item.refunded_quantity} returned</span>` : ''}</span>
                     <span style="font-weight:600;">
                         GHS ${(item.price * item.quantity).toFixed(2)}
                     </span>
@@ -392,6 +465,83 @@ async function viewReceipt(saleId) {
         document.getElementById('receiptDetailModal').classList.add('open');
     } catch {
         notify('Could not load receipt details.', 'error');
+    }
+}
+
+// ── Refunds ──
+let refundType = 'refund';
+function openRefund() {
+    if (!currentReceipt) return;
+    const { sale, items } = currentReceipt;
+    document.getElementById('refundTitle').textContent = `Refund receipt #${sale.sale_id}`;
+    document.getElementById('refundItems').innerHTML = items.map(i => {
+        const left = Number(i.quantity) - Number(i.refunded_quantity || 0);
+        return `<div class="refund-item${left ? '' : ' is-done'}">
+            <div><div class="ri-name">${esc(i.product_name)}</div>
+            <div class="ri-sub">${formatMoney(i.price)} each · ${left} of ${i.quantity} can be returned</div></div>
+            <input type="number" class="form-control ri-qty" min="0" max="${left}" value="0" data-id="${i.product_id}" data-price="${i.price}" ${left ? '' : 'disabled'} oninput="updateRefundAmount()">
+        </div>`;
+    }).join('');
+    document.getElementById('refundReason').value = '';
+    document.getElementById('refundNote').value = '';
+    document.getElementById('refundRestock').checked = true;
+    refundType = 'refund';
+    setRefundType('refund');
+    document.getElementById('refundModal').classList.add('open');
+}
+function closeRefund() { document.getElementById('refundModal').classList.remove('open'); }
+function setRefundType(type) {
+    const prev = refundType;
+    refundType = type;
+    document.querySelectorAll('#refundModal .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.type === type));
+    document.querySelectorAll('.ri-qty').forEach(inp => {
+        if (inp.disabled) return;
+        inp.readOnly = type === 'void';
+        if (type === 'void') inp.value = inp.max;
+        else if (prev === 'void') inp.value = 0;
+    });
+    document.getElementById('refundSubmit').textContent = type === 'void' ? 'Void sale' : 'Confirm refund';
+    updateRefundAmount();
+}
+function updateRefundAmount() {
+    const { sale } = currentReceipt;
+    const sub = parseFloat(sale.subtotal || sale.total_amount) || 0;
+    const ratio = sub ? parseFloat(sale.total_amount) / sub : 1;
+    let value = 0;
+    document.querySelectorAll('.ri-qty').forEach(inp => {
+        const q = Math.min(Number(inp.max), Math.max(0, parseInt(inp.value, 10) || 0));
+        value += q * Number(inp.dataset.price);
+    });
+    const left = parseFloat(sale.total_amount) - parseFloat(sale.refunded_amount || 0);
+    const amount = refundType === 'void' ? left : Math.min(left, Math.round(value * ratio * 100) / 100);
+    document.getElementById('refundAmount').textContent = formatMoney(amount);
+}
+async function submitRefund() {
+    const reason = document.getElementById('refundReason').value;
+    if (!reason) { notify('Choose a reason for the refund.', 'error'); return; }
+    const note = document.getElementById('refundNote').value.trim();
+    const items = [...document.querySelectorAll('.ri-qty')]
+        .map(inp => ({ product_id: Number(inp.dataset.id), quantity: parseInt(inp.value, 10) || 0 }))
+        .filter(i => i.quantity > 0);
+    if (refundType === 'refund' && !items.length) { notify('Enter how many of each item are coming back.', 'error'); return; }
+    const btn = document.getElementById('refundSubmit');
+    btn.disabled = true;
+    try {
+        const res = await fetch(`${API}/sales/${currentReceipt.sale.sale_id}/refund`, {
+            method: 'POST', headers: headers(),
+            body: JSON.stringify({ type: refundType, reason: note ? `${reason}: ${note}` : reason, items,
+                                   restock: document.getElementById('refundRestock').checked })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Refund failed.');
+        notify(data.message);
+        closeRefund();
+        await loadReceipts();
+        viewReceipt(currentReceipt.sale.sale_id);
+    } catch (err) {
+        notify(err.message, 'error');
+    } finally {
+        btn.disabled = false;
     }
 }
 

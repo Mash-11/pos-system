@@ -8,10 +8,10 @@
      <meta name="apple-mobile-web-app-capable" content="yes">
      <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
      <meta name="theme-color" content="#ffffff">
-    <link rel="stylesheet" href="css/style.css?v=4">
+    <link rel="stylesheet" href="css/style.css?v=5">
 </head>
-<script src="js/theme.js?v=4"></script>
-    <script src="js/app.js?v=4"></script>
+<script src="js/theme.js?v=5"></script>
+    <script src="js/app.js?v=5"></script>
 <body>
 
 <div class="layout">
@@ -200,6 +200,18 @@
                         <div style="font-size:13px;font-weight:600;color:var(--success);margin-top:4px;">Active</div>
                     </div>
                 </div>
+            </div>
+
+            <!-- Staff alerts — admin only -->
+            <div id="alertsCard" class="card" style="margin-top:20px;" hidden>
+                <div class="card-header">
+                    <div>
+                        <span class="card-title">Telegram alerts</span>
+                        <div class="card-sub">Low stock, refunds and day closes are sent to your Telegram group.</div>
+                    </div>
+                    <button class="btn btn-ghost btn-sm" id="testAlertBtn" onclick="sendTestAlert()">Send test alert</button>
+                </div>
+                <p style="font-size:13px;color:var(--text-2);">If the test fails, add <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code> to the POS project in Vercel (the same values the website uses), then redeploy.</p>
             </div>
 
             <!-- Danger Zone — admin only -->
@@ -394,6 +406,21 @@ async function changePassword() {
 // Show danger zone for admins only
 if (user.role === 'admin') {
     document.getElementById('dangerZone').style.display = 'block';
+    document.getElementById('alertsCard').hidden = false;
+}
+
+async function sendTestAlert() {
+    const btn = document.getElementById('testAlertBtn');
+    btn.disabled = true;
+    try {
+        const res = await fetch(`${API}/admin/test-alert`, { method: 'POST', headers: headers() });
+        const data = await res.json();
+        notify(data.message, res.ok ? 'success' : 'error');
+    } catch {
+        notify('Could not reach the server.', 'error');
+    } finally {
+        btn.disabled = false;
+    }
 }
 
 async function resetAllData() {

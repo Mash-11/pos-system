@@ -27,6 +27,47 @@ const TABLES = {
         quantity INT NOT NULL,
         price DECIMAL(10,2) NOT NULL,
         FOREIGN KEY (order_id) REFERENCES Web_Orders(order_id)
+    )`,
+    Refunds: `CREATE TABLE IF NOT EXISTS Refunds (
+        refund_id INT AUTO_INCREMENT PRIMARY KEY,
+        sale_id INT NOT NULL,
+        user_id INT NULL,
+        type VARCHAR(10) NOT NULL DEFAULT 'refund',
+        reason VARCHAR(255) NOT NULL,
+        amount DECIMAL(10,2) NOT NULL,
+        method VARCHAR(30) NULL,
+        restocked TINYINT(1) NOT NULL DEFAULT 1,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_refunds_sale (sale_id),
+        INDEX idx_refunds_date (created_at)
+    )`,
+    Refund_Items: `CREATE TABLE IF NOT EXISTS Refund_Items (
+        refund_item_id INT AUTO_INCREMENT PRIMARY KEY,
+        refund_id INT NOT NULL,
+        product_id INT NOT NULL,
+        quantity INT NOT NULL,
+        price DECIMAL(10,2) NOT NULL,
+        INDEX idx_refund_items_refund (refund_id)
+    )`,
+    Day_Closes: `CREATE TABLE IF NOT EXISTS Day_Closes (
+        close_id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NULL,
+        period_start DATETIME NOT NULL,
+        closed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        opening_float DECIMAL(10,2) NOT NULL DEFAULT 0,
+        cash_sales DECIMAL(10,2) NOT NULL DEFAULT 0,
+        cash_refunds DECIMAL(10,2) NOT NULL DEFAULT 0,
+        expected_cash DECIMAL(10,2) NOT NULL DEFAULT 0,
+        counted_cash DECIMAL(10,2) NOT NULL DEFAULT 0,
+        difference DECIMAL(10,2) NOT NULL DEFAULT 0,
+        card_total DECIMAL(10,2) NOT NULL DEFAULT 0,
+        mobile_total DECIMAL(10,2) NOT NULL DEFAULT 0,
+        web_total DECIMAL(10,2) NOT NULL DEFAULT 0,
+        gross_total DECIMAL(10,2) NOT NULL DEFAULT 0,
+        refunds_total DECIMAL(10,2) NOT NULL DEFAULT 0,
+        sales_count INT NOT NULL DEFAULT 0,
+        notes TEXT NULL,
+        INDEX idx_day_closes_closed (closed_at)
     )`
 };
 
@@ -43,12 +84,18 @@ const COLUMNS = [
     ['Customers', 'notes', 'ALTER TABLE Customers ADD COLUMN notes TEXT NULL'],
     ['Web_Orders', 'customer_email', 'ALTER TABLE Web_Orders ADD COLUMN customer_email VARCHAR(150) NULL'],
     ['Web_Orders', 'payment_ref', 'ALTER TABLE Web_Orders ADD COLUMN payment_ref VARCHAR(150) NULL'],
-    ['Web_Orders', 'sync_notes', 'ALTER TABLE Web_Orders ADD COLUMN sync_notes TEXT NULL']
+    ['Web_Orders', 'sync_notes', 'ALTER TABLE Web_Orders ADD COLUMN sync_notes TEXT NULL'],
+    ['Products', 'low_alert_sent_at', 'ALTER TABLE Products ADD COLUMN low_alert_sent_at DATETIME NULL'],
+    ['Sales', 'status', "ALTER TABLE Sales ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'completed'"],
+    ['Sales', 'refunded_amount', 'ALTER TABLE Sales ADD COLUMN refunded_amount DECIMAL(10,2) NOT NULL DEFAULT 0'],
+    ['Sales', 'client_ref', 'ALTER TABLE Sales ADD COLUMN client_ref VARCHAR(64) NULL'],
+    ['Sales', 'notes', 'ALTER TABLE Sales ADD COLUMN notes TEXT NULL']
 ];
 
 const INDEXES = [
     ['Products', 'idx_products_website_product_id', 'CREATE UNIQUE INDEX idx_products_website_product_id ON Products (website_product_id)'],
     ['Sales', 'idx_sales_website_order_id', 'CREATE UNIQUE INDEX idx_sales_website_order_id ON Sales (website_order_id)'],
+    ['Sales', 'idx_sales_client_ref', 'CREATE UNIQUE INDEX idx_sales_client_ref ON Sales (client_ref)'],
     ['Sales', 'idx_sales_date', 'CREATE INDEX idx_sales_date ON Sales (date)'],
     ['Inventory', 'idx_inventory_date', 'CREATE INDEX idx_inventory_date ON Inventory (date)'],
     ['Customers', 'idx_customers_phone', 'CREATE INDEX idx_customers_phone ON Customers (phone)'],

@@ -21,6 +21,9 @@ router.post('/reset-data', async (req, res) => {
         await conn.query('TRUNCATE TABLE Customers');
         await conn.query('TRUNCATE TABLE Web_Order_Items').catch(() => {});
         await conn.query('TRUNCATE TABLE Web_Orders').catch(() => {});
+        await conn.query('TRUNCATE TABLE Refund_Items').catch(() => {});
+        await conn.query('TRUNCATE TABLE Refunds').catch(() => {});
+        await conn.query('TRUNCATE TABLE Day_Closes').catch(() => {});
 
         // Re-enable FK checks
         await conn.query('SET FOREIGN_KEY_CHECKS = 1');
@@ -35,6 +38,17 @@ router.post('/reset-data', async (req, res) => {
     } finally {
         conn.release();
     }
+});
+
+// POST /api/admin/test-alert — sends a test message to the Telegram group
+router.post('/test-alert', async (req, res) => {
+    const { notify, isConfigured } = require('../utils/notify');
+    if (!isConfigured()) {
+        return res.status(400).json({ message: 'Telegram is not set up on the POS. Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Vercel.' });
+    }
+    const result = await notify('<b>POS test alert</b>\nLow-stock, refund and day-close alerts will arrive here.');
+    if (!result.ok) return res.status(502).json({ message: 'Telegram did not accept the message: ' + (result.errors || [result.error]).join('; ') });
+    res.json({ message: 'Test alert sent. Check the Telegram group.' });
 });
 
 module.exports = router;

@@ -67,6 +67,7 @@ router.post('/', async (req, res) => {
             syncStockToWebsite(current.product_name, after, current.website_product_id, current.product_id);
         }
 
+        await require('../utils/stockAlerts').checkLowStock([current.product_id]);
         res.json({ message: 'Stock updated.', before, after, adjustment });
     } catch (err) {
         await conn.rollback().catch(() => {});

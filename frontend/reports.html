@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ronin Chopsticks — Reports</title>
-    <link rel="stylesheet" href="css/style.css?v=4">
+    <link rel="stylesheet" href="css/style.css?v=5">
      <!--For apple device-->
      <meta name="apple-mobile-web-app-capable" content="yes">
      <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
      <meta name="theme-color" content="#ffffff">
-    <script src="js/theme.js?v=4"></script>
-    <script src="js/app.js?v=4"></script>
+    <script src="js/theme.js?v=5"></script>
+    <script src="js/app.js?v=5"></script>
 </head>
 <body>
 
@@ -308,13 +308,13 @@ function renderKpis(r) {
     const s = r.summary, g = r.growth;
     const webShare = s.revenue ? (s.website_revenue / s.revenue * 100) : 0;
     const tiles = [
-        ['Revenue', money(s.revenue), growthHtml(g.revenue)],
+        ['Revenue', money(s.revenue), `${growthHtml(g.revenue)}${s.refunds ? ` · net ${money(s.net_revenue)}` : ''}`],
         ['Transactions', int(s.transactions), growthHtml(g.transactions)],
         ['Average Sale', money(s.avg_sale), growthHtml(g.avg_sale)],
         ['Items Sold', int(s.items_sold), growthHtml(g.items_sold)],
         ['Customers Served', int(s.customers), `${int(s.new_customers)} new, ${int(s.returning_customers)} returning`],
         ['Website Sales', money(s.website_revenue), `${int(s.website_orders)} orders, ${pctText(webShare)} of revenue`],
-        ['Discounts Given', money(s.discounts), `Average per day ${money(s.avg_daily_revenue)} revenue`],
+        ['Refunds', money(s.refunds || 0), `${int(s.refunds_count || 0)} refunds · discounts ${money(s.discounts)}`],
         ['Stock Value', money(s.stock_value), `${int(s.low_stock_count)} low, ${int(s.out_of_stock_count)} out of stock`]
     ];
     document.getElementById('kpiGrid').innerHTML = tiles.map(([label, value, sub]) => `
@@ -434,6 +434,9 @@ function buildSections(r) {
             { metric: 'Website revenue (GHS)', value: s.website_revenue, previous: '', change: null },
             { metric: 'Website orders', value: s.website_orders, previous: '', change: null },
             { metric: 'Discounts given (GHS)', value: s.discounts, previous: '', change: null },
+            { metric: 'Refunds (GHS)', value: s.refunds || 0, previous: '', change: null },
+            { metric: 'Refunds and voids (count)', value: s.refunds_count || 0, previous: '', change: null },
+            { metric: 'Net revenue after refunds (GHS)', value: s.net_revenue ?? s.revenue, previous: '', change: null },
             { metric: 'Largest sale (GHS)', value: s.largest_sale, previous: '', change: null },
             { metric: 'Average daily revenue (GHS)', value: s.avg_daily_revenue, previous: '', change: null },
             { metric: 'Stock value now (GHS)', value: s.stock_value, previous: '', change: null }

@@ -59,6 +59,7 @@ app.use('/api/customers', requireRoleFor(['DELETE'], 'admin', 'manager'), requir
 app.use('/api/reports', requireRole('admin', 'manager'), require('./routes/reports.routes'));
 app.use('/api/users', require('./routes/users.routes'));
 app.use('/api/admin', requireRole('admin'), require('./routes/admin.routes'));
+app.use('/api/closes', require('./routes/closes.routes'));
 app.use('/api/web-orders', requireRole('admin', 'manager'), require('./routes/webOrders.routes'));
 
 app.use('/api', (req, res) => res.status(404).json({ message: 'Not found.' }));

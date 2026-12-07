@@ -503,6 +503,7 @@ router.put('/:id', uploadProductImage, async (req, res) => {
             }, imageForWebsite);
         }
 
+        await require('../utils/stockAlerts').checkLowStock([req.params.id]);
         res.json({ message: 'Product updated.', warning });
     } catch (err) {
         console.error('[PRODUCTS PUT /:id]', err);

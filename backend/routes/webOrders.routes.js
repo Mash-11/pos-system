@@ -424,6 +424,8 @@ router.post('/', async (req, res) => {
             for (const prod of products) {
                 syncStockToWebsite(prod.product_name, prod.quantity, prod.website_product_id, prod.product_id);
             }
+            // Capped so the website's sync call (6 s timeout) is never held up by Telegram.
+            await Promise.race([require('../utils/stockAlerts').checkLowStock(productIds), new Promise(r => setTimeout(r, 2500))]);
         }
 
         res.json({

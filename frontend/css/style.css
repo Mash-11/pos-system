@@ -273,6 +273,7 @@ svg.ic { flex-shrink: 0; }
 .btn-danger:hover { background: var(--danger); color: #fff; }
 .btn-sm { height: 30px; padding: 0 11px; font-size: 12.5px; }
 .btn-full, .w-100 { width: 100%; }
+.btn-tall { height: 44px; font-size: 14.5px; }
 
 /* ── Forms ── */
 .form-group { margin-bottom: 16px; }
@@ -430,6 +431,10 @@ tbody tr:last-child td { border-bottom: none; }
 .list-row .lr-title { font-size: 13.5px; font-weight: 600; color: var(--text); }
 .list-row .lr-sub { font-size: 12px; color: var(--text-3); }
 .list-row .lr-value { font-size: 13.5px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Small select inside a sentence */
+.inline-select { border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; padding: 0 2px; cursor: pointer; text-decoration: underline dotted var(--border-strong); text-underline-offset: 3px; }
+.inline-select option { background: var(--surface); color: var(--text); }
 
 /* Dashboard bar chart (no library) */
 .card:has(> .bar-chart) { display: flex; flex-direction: column; }
