@@ -5,7 +5,12 @@ const { syncStockToWebsite } = require('../utils/websiteSync');
 
 function syncAllowed(req) {
     const secret = process.env.POS_SYNC_SECRET;
-    return !secret || req.get('x-sync-secret') === secret;
+    const ok = !secret || req.get('x-sync-secret') === secret;
+    if (!ok) {
+        console.error(`[WEB ORDER] Rejected ${req.method} ${req.originalUrl}: x-sync-secret does not match POS_SYNC_SECRET. ` +
+            'Set the same POS_SYNC_SECRET on ronin-website and this project, then redeploy both.');
+    }
+    return ok;
 }
 
 function toMoney(value) {
@@ -413,7 +418,9 @@ router.post('/', async (req, res) => {
 
         await conn.commit();
 
-        // Push the new stock levels back to the website (debounced, fire-and-forget).
+        // Push the new stock levels back to the website, and also return them so
+        // the website can update itself even if that push is slow or fails.
+        let stockLevels = [];
         if (productIds.length) {
             const [products] = await db.query(
                 `SELECT product_id, product_name, quantity, website_product_id
@@ -421,6 +428,12 @@ router.post('/', async (req, res) => {
                  WHERE product_id IN (?)`,
                 [productIds]
             );
+            stockLevels = products.map(prod => ({
+                posProductId: prod.product_id,
+                name: prod.product_name,
+                websiteProductId: prod.website_product_id || null,
+                quantity: Number(prod.quantity) || 0
+            }));
             for (const prod of products) {
                 syncStockToWebsite(prod.product_name, prod.quantity, prod.website_product_id, prod.product_id);
             }
@@ -434,7 +447,8 @@ router.post('/', async (req, res) => {
             sale_id: saleId,
             customer_id: customerId,
             needs_review: notes.length > 0,
-            notes
+            notes,
+            stock: stockLevels
         });
     } catch (err) {
         await conn.rollback().catch(() => {});

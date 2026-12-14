@@ -89,7 +89,10 @@ const COLUMNS = [
     ['Sales', 'status', "ALTER TABLE Sales ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'completed'"],
     ['Sales', 'refunded_amount', 'ALTER TABLE Sales ADD COLUMN refunded_amount DECIMAL(10,2) NOT NULL DEFAULT 0'],
     ['Sales', 'client_ref', 'ALTER TABLE Sales ADD COLUMN client_ref VARCHAR(64) NULL'],
-    ['Sales', 'notes', 'ALTER TABLE Sales ADD COLUMN notes TEXT NULL']
+    ['Sales', 'notes', 'ALTER TABLE Sales ADD COLUMN notes TEXT NULL'],
+    // Which day close a sale / refund was counted in (NULL = not closed yet, 0 = closed before this column existed).
+    ['Sales', 'close_id', 'ALTER TABLE Sales ADD COLUMN close_id INT NULL'],
+    ['Refunds', 'close_id', 'ALTER TABLE Refunds ADD COLUMN close_id INT NULL']
 ];
 
 const INDEXES = [
@@ -97,6 +100,7 @@ const INDEXES = [
     ['Sales', 'idx_sales_website_order_id', 'CREATE UNIQUE INDEX idx_sales_website_order_id ON Sales (website_order_id)'],
     ['Sales', 'idx_sales_client_ref', 'CREATE UNIQUE INDEX idx_sales_client_ref ON Sales (client_ref)'],
     ['Sales', 'idx_sales_date', 'CREATE INDEX idx_sales_date ON Sales (date)'],
+    ['Sales', 'idx_sales_close', 'CREATE INDEX idx_sales_close ON Sales (close_id)'],
     ['Inventory', 'idx_inventory_date', 'CREATE INDEX idx_inventory_date ON Inventory (date)'],
     ['Customers', 'idx_customers_phone', 'CREATE INDEX idx_customers_phone ON Customers (phone)'],
     ['Customers', 'idx_customers_email', 'CREATE INDEX idx_customers_email ON Customers (email)']
@@ -132,6 +136,14 @@ async function ensureSchema() {
     for (const [table, column, sql] of COLUMNS) {
         if (tableSet.has(table.toLowerCase()) && !columnSet.has(`${table}.${column}`.toLowerCase())) {
             await run(sql, `${table}.${column}`);
+            if (column === 'close_id') {
+                // Everything up to the last close was already counted in it.
+                const dateCol = table === 'Sales' ? 'date' : 'created_at';
+                await run(
+                    `UPDATE ${table} SET close_id = 0 WHERE close_id IS NULL AND ${dateCol} <= (SELECT COALESCE(MAX(closed_at), '1970-01-01') FROM Day_Closes)`,
+                    `${table}.close_id backfill`
+                );
+            }
         }
     }
 

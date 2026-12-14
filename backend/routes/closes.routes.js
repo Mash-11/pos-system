@@ -4,7 +4,11 @@ const db      = require('../config/db');
 const { notify, escHtml, money } = require('../utils/notify');
 
 // End-of-day close (cash up).
-// A close covers everything since the previous close (or since midnight for the first one).
+// A close covers every sale and refund not yet counted in an earlier close (for the
+// very first close: since midnight). Each one is tagged with the close that counted
+// it (Sales.close_id / Refunds.close_id), so nothing is counted twice or missed:
+// going by clock time lost offline sales sent in after a close (they keep the time
+// they were rung up) and sales in the same second as the close.
 // Expected cash = opening float + cash sales - cash refunds. The cashier enters what is
 // actually in the drawer and any difference is stored and sent to Telegram.
 
@@ -17,18 +21,43 @@ async function periodStart(conn) {
     return { start: row.start, first: true };
 }
 
-async function summarise(conn, openingFloat) {
-    const { start, first } = await periodStart(conn);
+let _hasCloseTags = null;
+async function hasCloseTags(conn) {
+    if (_hasCloseTags) return true;
+    const [rows] = await conn.query(
+        `SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME = 'close_id' AND TABLE_NAME IN ('Sales', 'Refunds')`);
+    _hasCloseTags = Number(rows[0].n) === 2;
+    return _hasCloseTags;
+}
+
+// Row filters for "what this close covers". closeId given: the rows already tagged
+// with that close. Otherwise: the rows still open (preview of the next close).
+async function periodFilter(conn, start, first, closeId) {
+    if (!(await hasCloseTags(conn))) {
+        // Schema not upgraded yet: fall back to clock time.
+        return { sale: ['s.date > ?', [start]], refund: ['created_at > ?', [start]] };
+    }
+    if (closeId) return { sale: ['s.close_id = ?', [closeId]], refund: ['close_id = ?', [closeId]] };
+    if (first) {
+        return { sale: ['s.close_id IS NULL AND s.date > ?', [start]], refund: ['close_id IS NULL AND created_at > ?', [start]] };
+    }
+    return { sale: ['s.close_id IS NULL', []], refund: ['close_id IS NULL', []] };
+}
+
+async function summarise(conn, openingFloat, closeId = null, period = null) {
+    const { start, first } = period || await periodStart(conn);
+    const f = await periodFilter(conn, start, first, closeId);
     const [sales] = await conn.query(
-        `SELECT COALESCE(payment_method, 'unknown') AS method, COUNT(*) AS count, COALESCE(SUM(total_amount), 0) AS total
-         FROM Sales WHERE date > ? GROUP BY COALESCE(payment_method, 'unknown')`, [start]);
+        `SELECT COALESCE(s.payment_method, 'unknown') AS method, COUNT(*) AS count, COALESCE(SUM(s.total_amount), 0) AS total
+         FROM Sales s WHERE ${f.sale[0]} GROUP BY COALESCE(s.payment_method, 'unknown')`, f.sale[1]);
     const [refunds] = await conn.query(
         `SELECT COALESCE(method, 'unknown') AS method, COUNT(*) AS count, COALESCE(SUM(amount), 0) AS total
-         FROM Refunds WHERE created_at > ? GROUP BY COALESCE(method, 'unknown')`, [start]);
+         FROM Refunds WHERE ${f.refund[0]} GROUP BY COALESCE(method, 'unknown')`, f.refund[1]);
     const [cashiers] = await conn.query(
         `SELECT COALESCE(u.username, 'Website') AS username, COUNT(*) AS count, COALESCE(SUM(s.total_amount), 0) AS total
          FROM Sales s LEFT JOIN Users u ON u.user_id = s.user_id
-         WHERE s.date > ? GROUP BY COALESCE(u.username, 'Website') ORDER BY total DESC`, [start]);
+         WHERE ${f.sale[0]} GROUP BY COALESCE(u.username, 'Website') ORDER BY total DESC`, f.sale[1]);
     const [[nowRow]] = await conn.query('SELECT NOW() AS now');
 
     const sale = m => sales.filter(r => r.method === m).reduce((t, r) => t + Number(r.total), 0);
@@ -82,14 +111,37 @@ router.post('/', async (req, res) => {
         await conn.beginTransaction();
         // Serialise closes so two devices cannot close the same period twice.
         await conn.query('SELECT close_id FROM Day_Closes ORDER BY close_id DESC LIMIT 1 FOR UPDATE');
-        const s = await summarise(conn, req.body.opening_float);
-        const difference = round2(counted - s.expected_cash);
+        const { start, first } = await periodStart(conn);
+        const [[nowRow]] = await conn.query('SELECT NOW() AS now');
+        // Create the close first, then claim the open sales and refunds for it.
+        // A row can only be claimed once, so two devices closing at the same
+        // moment can never count the same sale twice.
         const [r] = await conn.query(
-            `INSERT INTO Day_Closes (user_id, period_start, closed_at, opening_float, cash_sales, cash_refunds, expected_cash,
-                counted_cash, difference, card_total, mobile_total, web_total, gross_total, refunds_total, sales_count, notes)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [req.user.user_id, s.period_start, s.period_end, s.opening_float, s.cash_sales, s.cash_refunds, s.expected_cash,
-             round2(counted), difference, s.card_total, s.mobile_total, s.web_total, s.gross_total, s.refunds_total, s.sales_count, notes]
+            `INSERT INTO Day_Closes (user_id, period_start, closed_at, counted_cash, notes) VALUES (?, ?, ?, ?, ?)`,
+            [req.user.user_id, start, nowRow.now, round2(counted), notes]
+        );
+        const closeId = r.insertId;
+        let tagged = null;
+        if (await hasCloseTags(conn)) {
+            tagged = closeId;
+            if (first) {
+                // First ever close covers today only; older sales are marked as before closes began.
+                await conn.query('UPDATE Sales SET close_id = 0 WHERE close_id IS NULL AND date <= ?', [start]);
+                await conn.query('UPDATE Refunds SET close_id = 0 WHERE close_id IS NULL AND created_at <= ?', [start]);
+            }
+            await conn.query('UPDATE Sales SET close_id = ? WHERE close_id IS NULL', [closeId]);
+            await conn.query('UPDATE Refunds SET close_id = ? WHERE close_id IS NULL', [closeId]);
+        }
+        const s = await summarise(conn, req.body.opening_float, tagged, { start, first });
+        s.period_start = start;
+        s.period_end = nowRow.now;
+        const difference = round2(counted - s.expected_cash);
+        await conn.query(
+            `UPDATE Day_Closes SET opening_float = ?, cash_sales = ?, cash_refunds = ?, expected_cash = ?, difference = ?,
+                card_total = ?, mobile_total = ?, web_total = ?, gross_total = ?, refunds_total = ?, sales_count = ?
+             WHERE close_id = ?`,
+            [s.opening_float, s.cash_sales, s.cash_refunds, s.expected_cash, difference,
+             s.card_total, s.mobile_total, s.web_total, s.gross_total, s.refunds_total, s.sales_count, closeId]
         );
         await conn.commit();
 
